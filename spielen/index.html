@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fourfold</title>
+<style>
+:root{
+  --bg:#eef0f4; --panel:#ffffff; --ink:#1d2433; --muted:#6b7385; --line:#d9dde6;
+  --accent:#2f3fa8; --accent-ink:#ffffff; --target:#cfd4df; --target-line:#9aa2b4;
+  --ok:#1f8a4c; --warn:#b4541a; --hint:#e0a100;
+  --p1:#27308f; --p2:#323ca6; --p3:#1f2a7a; --p4:#3a46b8;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#151821; --panel:#1e222e; --ink:#e7eaf2; --muted:#9aa2b4; --line:#2e3444;
+    --accent:#7d8cff; --accent-ink:#10131c; --target:#3a4152; --target-line:#5c6680;
+    --ok:#4cc27f; --warn:#f0965a; --hint:#ffcc4d;
+    --p1:#5b67e0; --p2:#6f7bef; --p3:#4b56c9; --p4:#8590ff;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:16px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:18px;margin:0 8px 0 0;letter-spacing:.02em}
+.stat{display:flex;flex-direction:column;min-width:70px}
+.stat b{font-size:20px;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.spacer{flex:1}
+button{white-space:nowrap;font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 12px;border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+main{flex:1;display:flex;min-height:0}
+aside{position:fixed;inset:0;z-index:20;display:none;background:var(--panel);overflow:auto;padding:16px}
+body.picker aside{display:block}
+#pickHead{position:sticky;top:-16px;z-index:1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-16px -16px 14px;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+aside h2{flex:1;min-width:150px;font-size:20px;margin:0}
+#pickClose{font-size:18px;line-height:1;padding:9px 13px}
+#shapes{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.shape{position:relative;border:1px solid var(--line);border-radius:8px;padding:17px 6px 19px;cursor:pointer;background:var(--bg)}
+.shape:hover{border-color:var(--accent)}
+.shape.active{outline:2px solid var(--accent);outline-offset:-1px}
+.shape svg{width:100%;height:68px;display:block}
+.shape .num{position:absolute;left:5px;top:3px;font-size:11px;color:var(--muted)}
+.shape .sc{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.shape.solved .sc{color:var(--ok);font-weight:600}
+.shape path{fill:var(--ink)}
+.shape.solved path{fill:var(--ok)}
+.shape.locked{opacity:.58}
+.shape.locked path{fill:var(--muted)}
+#lockNote{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;display:none;width:max-content;max-width:calc(100vw - 32px);padding:11px 16px;text-align:center;background:var(--ink);color:var(--panel);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+#lockNote.show{display:block}
+#ver{position:absolute;top:6px;right:10px;z-index:2;font-size:11px;color:var(--muted);opacity:.75;pointer-events:none;font-variant-numeric:tabular-nums;direction:ltr}
+#updNote{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:40;display:none;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 32px);padding:10px 12px 10px 16px;background:var(--ink);color:var(--panel);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+#updNote.show{display:flex}
+#updNote button{border:0}
+#updNote .x{background:transparent;color:var(--panel);padding:6px 8px}
+#total{margin-top:14px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
+#privacy{display:inline-block;margin-top:10px;font-size:12px;color:var(--muted)}
+#langBox{display:flex;align-items:center;gap:6px;width:190px;max-width:100%;font-size:15px}
+#langSel{flex:1;min-width:0;font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;cursor:pointer}
+#stage{flex:1;position:relative;min-width:0}
+#board{width:100%;height:100%;display:block;touch-action:none;user-select:none}
+.piece{cursor:grab;stroke:#ffffff;stroke-opacity:.55;stroke-width:.03;stroke-linejoin:round}
+.piece.sel{stroke:var(--hint);stroke-opacity:1;stroke-width:.06}
+.piece.drag{cursor:grabbing}
+#target{fill:var(--target);stroke:var(--target-line);stroke-width:.03}
+.hint{fill:none;stroke:var(--hint);stroke-width:.07;stroke-dasharray:.15 .1}
+#tools{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 4px 18px rgba(0,0,0,.12)}
+#help{position:absolute;right:12px;top:10px;font-size:12px;color:var(--muted);text-align:right;line-height:1.5}
+/* ---------- Splash: die vier Teile setzen sich zum T zusammen ---------- */
+#splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:var(--bg);transition:opacity .45s ease}
+#splash.out{opacity:0;pointer-events:none}
+#splash svg{width:min(30vmin,190px);height:auto;overflow:visible}
+#splash .sp{transform-box:fill-box;transform-origin:center;transform:translate(var(--tx),var(--ty)) rotate(var(--r));opacity:0;transition:transform .85s cubic-bezier(.2,.85,.25,1),opacity .3s ease}
+#splash.go .sp{transform:none;opacity:1}
+#splash .sp:nth-child(2){transition-delay:.08s}#splash .sp:nth-child(3){transition-delay:.16s}#splash .sp:nth-child(4){transition-delay:.24s}
+#splash path{stroke:var(--bg);stroke-width:.07;stroke-linejoin:round}
+#splashName{font-size:clamp(26px,6vmin,42px);font-weight:700;letter-spacing:.04em;color:var(--ink);opacity:0;transform:translateY(10px);transition:opacity .5s ease .75s,transform .5s ease .75s}
+#splash.go #splashName{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){#splash .sp,#splashName{transition:none}}
+#overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 92%,transparent);flex-direction:column;gap:14px;text-align:center}
+#overlay.show{display:flex}
+#overlay h2{margin:0;font-size:28px}
+#overlay p{margin:0;color:var(--muted)}
+.big{font-size:40px;font-weight:700;color:var(--ok);font-variant-numeric:tabular-nums}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+@media (max-height:520px){
+  header{padding:4px 10px;gap:10px}
+  header h1{font-size:15px;margin-right:2px}
+  .stat{min-width:50px}
+  .stat b{font-size:16px}
+  .stat span{font-size:9px}
+  button{padding:5px 9px;font-size:13px}
+  aside h2{font-size:17px}
+  #pickHead{padding:7px 16px;margin-bottom:10px}
+  #shapes{grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:6px}
+  .shape{padding:15px 4px 16px}
+  .shape svg{height:46px}
+  #total{font-size:12px}
+  #help{display:none}
+  header .lbl,#tools .lbl{display:none}
+  header{flex-wrap:nowrap}
+  header button{padding:5px 10px;font-size:16px}
+  #tools{bottom:6px;padding:4px}
+  #tools button{padding:8px 14px;font-size:15px}
+  #overlay h2{font-size:22px}
+  .big{font-size:30px}
+}
+@media (max-width:760px) and (orientation:portrait){
+  #shapes{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:7px}
+  header .lbl{display:none}
+  #help{display:none}
+}
+.coco{display:block;margin-top:10px;padding:0 16px;font-size:12px;color:var(--muted)}
+#shapes ~ .coco{padding:0}
+</style>
+</head>
+<body>
+<div id="splash" aria-hidden="true"><svg viewBox="-0.1 -0.1 3.2 4.2"><g></g></svg><div id="splashName">Fourfold</div></div>
+<header>
+  <h1>Fourfold</h1>
+  <div class="stat"><b id="curShape">–</b><span data-t="form"></span></div>
+  <div class="stat"><b id="timer">0:00</b><span data-t="time"></span></div>
+  <div class="stat"><b id="moves">0</b><span data-t="moves"></span></div>
+  <div class="stat"><b id="potential">–</b><span data-t="potential"></span></div>
+  <div class="spacer"></div>
+  <button id="shapesBtn" data-title="pick">▦<span class="lbl" data-t="pick" data-pre=" "></span></button>
+  <button id="pauseBtn" data-title="pause">⏸<span class="lbl"> Pause</span></button>
+  <button id="hintBtn" data-title="hintTitle">💡<span class="lbl" data-t="hint" data-pre=" "></span></button>
+  <button id="resetBtn" data-title="shuffle">↺<span class="lbl" data-t="shuffle" data-pre=" "></span></button>
+  <button id="solveBtn" data-title="solve">👁<span class="lbl" data-t="solve" data-pre=" "></span></button>
+</header>
+<main>
+  <aside>
+    <div id="pickHead">
+      <h2 data-t="pick"></h2>
+      <label id="langBox"><span aria-hidden="true">🌐</span><select id="langSel"></select></label>
+      <button id="pickClose" data-title="resume" aria-label="×">✕</button>
+    </div>
+    <div id="shapes"></div>
+    <div id="total"></div>
+    <a id="privacy" href="https://miggelschumacher-a11y.github.io/vierlinge/datenschutz/" target="_blank" rel="noopener" data-t="privacy"></a>
+    <a class="coco" href="https://play.google.com/store/apps/details?id=com.coco.conceptcoach" target="_blank" rel="noopener" data-t="coco"></a>
+    <div id="lockNote" role="status"></div>
+  </aside>
+  <div id="stage">
+    <svg id="board" xmlns="http://www.w3.org/2000/svg">
+      <path id="target"/>
+      <g id="hints"></g>
+      <g id="pieces"></g>
+    </svg>
+    <div id="tools">
+      <button id="rotL" data-title="rotL">⟲<span class="lbl"> 45°</span></button>
+      <button id="rotR" data-title="rotR">⟳<span class="lbl"> 45°</span></button>
+      <button id="flip" data-title="flip">⇋ <span data-t="flip"></span></button>
+    </div>
+    <div id="overlay"></div>
+    <div id="ver">v3.5</div>
+  </div>
+</main>
+<script>
+const SHAPES = [{"n":1,"outline":[[0,0],[3,0],[3,1],[2,1],[2,4],[1,4],[1,1],[0,1]],"solution":[["tri",[[0.0,0.0],[1.0,1.0],[0.0,1.0]]],["penta",[[-0.0,-0.0],[1.414214,-0.0],[2.414214,1.0],[2.0,1.0],[2.0,2.0]]],["trap",[[1.414214,-0.0],[3.0,-0.0],[3.0,1.0],[2.414214,1.0]]],["long",[[1.0,1.0],[2.0,2.0],[2.0,4.0],[1.0,4.0]]]]},{"n":2,"outline":[[0,0],[1,0],[1,3],[2,4],[1,5],[0,5]],"solution":[["long",[[1.0,3.0],[0.0,2.0],[0.0,0.0],[1.0,-0.0]]],["penta",[[-0.0,2.0],[0.0,3.414214],[1.0,4.414214],[1.0,4.0],[2.0,4.0]]],["trap",[[-0.0,3.414214],[0.0,5.0],[1.0,5.0],[1.0,4.414214]]],["tri",[[2.0,4.0],[1.0,5.0],[1.0,4.0]]]]},{"n":3,"outline":[[0,1],[1.585786,1],[2.585786,0],[3.585786,1],[5,1],[5,2],[0,2]],"solution":[["tri",[[2.585786,0.0],[3.585786,1.0],[2.585786,1.0]]],["penta",[[0.585786,2.0],[2.0,2.0],[3.0,1.0],[2.585786,1.0],[2.585786,0.0]]],["trap",[[1.585786,1.0],[0.0,1.0],[0.0,2.0],[0.585786,2.0]]],["long",[[2.0,2.0],[3.0,1.0],[5.0,1.0],[5.0,2.0]]]]},{"n":4,"outline":[[0.0,0.414214],[0.0,2.0],[1.0,2.0],[1.0,4.414214],[2.0,4.414214],[2.0,0.0],[1.0,0.0],[1.0,0.414214]],"solution":[["tri",[[2.0,-0.0],[1.0,1.0],[1.0,0.0]]],["penta",[[2.0,0.0],[2.0,1.414214],[1.0,2.414214],[1.0,2.0],[0.0,2.0]]],["trap",[[0.0,2.0],[-0.0,0.414214],[1.0,0.414214],[1.0,1.0]]],["long",[[2.0,1.414214],[1.0,2.414214],[1.0,4.414214],[2.0,4.414214]]]]},{"n":5,"outline":[[0,0],[1,0],[1,2],[3,4],[0,4]],"solution":[["tri",[[1.0,-0.0],[0.0,1.0],[0.0,0.0]]],["long",[[1.0,0.0],[0.0,1.0],[0.0,3.0],[1.0,3.0]]],["penta",[[3.0,4.0],[1.585786,4.0],[0.585786,3.0],[1.0,3.0],[1.0,2.0]]],["trap",[[1.585786,4.0],[0.0,4.0],[0.0,3.0],[0.585786,3.0]]]]},{"n":6,"outline":[[0,2],[2,0],[2,1],[4,1],[4,0],[6,2]],"solution":[["tri",[[1.0,1.0],[2.0,0.0],[2.0,1.0]]],["penta",[[6.0,2.0],[4.585786,2.0],[3.585786,1.0],[4.0,1.0],[4.0,-0.0]]],["trap",[[0.0,2.0],[1.585786,2.0],[1.585786,1.0],[1.0,1.0]]],["long",[[4.585786,2.0],[3.585786,1.0],[1.585786,1.0],[1.585786,2.0]]]]},{"n":7,"outline":[[1,0],[2,0],[2,3],[3,4],[2,4],[2,5],[1,5],[1,4],[0,4],[1,3]],"solution":[["long",[[2.0,3.0],[1.0,2.0],[1.0,0.0],[2.0,-0.0]]],["penta",[[1.0,2.0],[1.0,3.414214],[2.0,4.414214],[2.0,4.0],[3.0,4.0]]],["tri",[[0.0,4.0],[1.0,3.0],[1.0,4.0]]],["trap",[[1.0,3.414214],[1.0,5.0],[2.0,5.0],[2.0,4.414214]]]]},{"n":8,"outline":[[4.0,2.0],[2.0,0.0],[0.0,2.0],[1.585786,2.0],[1.585786,4.0],[2.585786,4.0],[2.585786,2.0]],"solution":[["tri",[[1.0,1.0],[2.0,0.0],[2.0,1.0]]],["penta",[[4.0,2.0],[2.585786,2.0],[1.585786,1.0],[2.0,1.0],[2.0,-0.0]]],["trap",[[0.0,2.0],[1.585786,2.0],[1.585786,1.0],[1.0,1.0]]],["long",[[1.585786,1.0],[2.585786,2.0],[2.585786,4.0],[1.585786,4.0]]]]},{"n":9,"outline":[[1.0,0.0],[0.0,0.0],[0.0,5.0],[1.0,5.0],[1.0,4.0],[2.0,4.0],[2.0,3.0],[1.0,3.0]],"solution":[["long",[[1.0,3.0],[0.0,2.0],[0.0,0.0],[1.0,-0.0]]],["penta",[[-0.0,2.0],[0.0,3.414214],[1.0,4.414214],[1.0,4.0],[2.0,4.0]]],["tri",[[2.0,4.0],[1.0,3.0],[2.0,3.0]]],["trap",[[-0.0,3.414214],[0.0,5.0],[1.0,5.0],[1.0,4.414214]]]]},{"n":10,"outline":[[4.0,1.0],[3.0,0.0],[1.0,0.0],[0.0,1.0],[0.585786,1.0],[0.585786,2.0],[3.585786,2.0],[3.585786,1.0]],"solution":[["tri",[[0.0,1.0],[1.0,0.0],[1.0,1.0]]],["trap",[[2.585786,1.0],[1.0,1.0],[1.0,0.0],[1.585786,0.0]]],["penta",[[1.585786,0.0],[3.0,0.0],[4.0,1.0],[3.585786,1.0],[3.585786,2.0]]],["long",[[3.585786,2.0],[2.585786,1.0],[0.585786,1.0],[0.585786,2.0]]]]},{"n":11,"outline":[[0,0],[2.828427,0],[2.12132,0.707107],[2.828427,1.414214],[2.12132,2.12132],[2.828427,2.828427],[0,2.828427],[0.707107,2.12132],[0,1.414214],[0.707107,0.707107]],"solution":[["tri",[[0.0,0.0],[1.414214,-0.0],[0.707107,0.707107]]],["long",[[2.828427,-0.0],[1.414214,-0.0],[-0.0,1.414214],[0.707107,2.12132]]],["trap",[[1.0,1.828427],[2.12132,0.707107],[2.828427,1.414214],[2.414214,1.828427]]],["penta",[[0.0,2.828427],[1.0,1.828427],[2.414214,1.828427],[2.12132,2.12132],[2.828427,2.828427]]]]},{"n":12,"outline":[[0,0],[2.828427,0],[4.242641,1.414214],[3.535534,2.12132],[0.707107,2.12132],[1.414214,1.414214]],"solution":[["tri",[[0.0,0.0],[1.414214,-0.0],[0.707107,0.707107]]],["trap",[[2.535534,1.12132],[1.414214,0.0],[0.707107,0.707107],[1.12132,1.12132]]],["long",[[1.414214,-0.0],[2.828427,-0.0],[4.242641,1.414214],[3.535534,2.12132]]],["penta",[[3.535534,2.12132],[2.535534,1.12132],[1.12132,1.12132],[1.414214,1.414214],[0.707107,2.12132]]]]},{"n":13,"outline":[[2.414214,0.0],[1.414214,0.0],[1.414214,0.414214],[0.414214,0.414214],[0.414214,2.0],[0.0,2.0],[0.0,3.0],[2.414214,3.0]],"solution":[["long",[[2.414214,3.0],[1.414214,2.0],[1.414214,0.0],[2.414214,-0.0]]],["trap",[[1.414214,2.0],[1.414214,0.414214],[0.414214,0.414214],[0.414214,1.0]]],["penta",[[2.414214,3.0],[1.0,3.0],[0.0,2.0],[0.414214,2.0],[0.414214,1.0]]],["tri",[[0.0,2.0],[1.0,3.0],[0.0,3.0]]]]},{"n":14,"outline":[[2.585786,0.0],[2.0,0.0],[1.0,1.0],[0.0,1.0],[0.0,2.0],[4.414214,2.0],[4.414214,1.0],[3.585786,1.0]],"solution":[["penta",[[0.0,2.0],[1.414214,2.0],[2.414214,1.0],[2.0,1.0],[2.0,0.0]]],["trap",[[3.585786,1.0],[2.0,1.0],[2.0,0.0],[2.585786,0.0]]],["tri",[[1.0,1.0],[0.0,2.0],[0.0,1.0]]],["long",[[1.414214,2.0],[2.414214,1.0],[4.414214,1.0],[4.414214,2.0]]]]},{"n":15,"outline":[[4.0,2.0],[2.0,0.0],[0.0,2.0],[1.0,2.0],[1.0,3.0],[3.0,3.0],[3.0,2.0]],"solution":[["penta",[[2.0,0.0],[2.0,1.414214],[1.0,2.414214],[1.0,2.0],[0.0,2.0]]],["long",[[2.0,-0.0],[3.0,1.0],[3.0,3.0],[2.0,3.0]]],["tri",[[3.0,1.0],[4.0,2.0],[3.0,2.0]]],["trap",[[2.0,1.414214],[2.0,3.0],[1.0,3.0],[1.0,2.414214]]]]},{"n":16,"outline":[[0.707107,0],[3.535534,0],[2.828427,0.707107],[3.535534,1.414214],[2.828427,2.12132],[0.0,2.12132],[0.707107,1.414214],[0.0,0.707107]],"solution":[["penta",[[0.707107,0.0],[1.707107,1.0],[3.12132,1.0],[2.828427,0.707107],[3.535534,-0.0]]],["long",[[2.828427,2.12132],[1.414214,2.12132],[-0.0,0.707107],[0.707107,0.0]]],["trap",[[1.707107,1.0],[2.828427,2.12132],[3.535534,1.414214],[3.12132,1.0]]],["tri",[[1.414214,2.12132],[0.0,2.12132],[0.707107,1.414214]]]]},{"n":17,"outline":[[0.0,0.0],[0.0,1.0],[0.414214,1.0],[0.414214,2.0],[3.414214,2.0],[3.414214,1.0],[3.0,1.0],[3.0,0.0]],"solution":[["tri",[[1.0,-0.0],[0.0,1.0],[0.0,0.0]]],["penta",[[2.414214,0.0],[1.0,0.0],[0.0,1.0],[0.414214,1.0],[0.414214,2.0]]],["trap",[[1.414214,1.0],[3.0,1.0],[3.0,-0.0],[2.414214,0.0]]],["long",[[0.414214,2.0],[1.414214,1.0],[3.414214,1.0],[3.414214,2.0]]]]},{"n":18,"outline":[[0,1.414214],[1.414214,0],[2.828427,1.414214],[2.828427,2.828427],[0,2.828427]],"solution":[["long",[[0.0,2.828427],[0.0,1.414214],[1.414214,0.0],[2.12132,0.707107]]],["trap",[[1.0,1.828427],[2.12132,0.707107],[2.828427,1.414214],[2.414214,1.828427]]],["tri",[[2.828427,1.414214],[2.828427,2.828427],[2.12132,2.12132]]],["penta",[[0.0,2.828427],[1.0,1.828427],[2.414214,1.828427],[2.12132,2.12132],[2.828427,2.828427]]]]},{"n":19,"outline":[[2.12132,0],[4.949747,0],[2.828427,2.12132],[0,2.12132]],"solution":[["tri",[[2.12132,0.0],[3.535534,-0.0],[2.828427,0.707107]]],["trap",[[1.0,1.12132],[2.12132,-0.0],[2.828427,0.707107],[2.414214,1.12132]]],["long",[[4.949747,0.0],[3.535534,0.0],[2.12132,1.414214],[2.828427,2.12132]]],["penta",[[0.0,2.12132],[1.0,1.12132],[2.414214,1.12132],[2.12132,1.414214],[2.828427,2.12132]]]]},{"n":20,"outline":[[0,3],[2,1],[2,2],[4,0],[4,3]],"solution":[["penta",[[4.0,0.0],[4.0,1.414214],[3.0,2.414214],[3.0,2.0],[2.0,2.0]]],["tri",[[1.0,2.0],[2.0,1.0],[2.0,2.0]]],["trap",[[4.0,1.414214],[4.0,3.0],[3.0,3.0],[3.0,2.414214]]],["long",[[0.0,3.0],[1.0,2.0],[3.0,2.0],[3.0,3.0]]]]},{"n":21,"outline":[[3.0,3.0],[3.0,0.0],[2.0,0.0],[2.0,1.0],[1.0,1.0],[1.0,2.0],[0.0,2.0],[0.0,3.0]],"solution":[["trap",[[3.0,1.585786],[3.0,0.0],[2.0,0.0],[2.0,0.585786]]],["penta",[[3.0,3.0],[3.0,1.585786],[2.0,0.585786],[2.0,1.0],[1.0,1.0]]],["tri",[[1.0,1.0],[2.0,2.0],[1.0,2.0]]],["long",[[3.0,3.0],[2.0,2.0],[0.0,2.0],[0.0,3.0]]]]},{"n":22,"outline":[[3.535534,0.707107],[2.828427,0.0],[1.414214,0.0],[0.0,1.414214],[0.707107,2.12132],[3.535534,2.12132]],"solution":[["tri",[[3.535534,2.12132],[3.535534,0.707107],[2.828427,1.414214]]],["penta",[[3.535534,2.12132],[2.828427,1.414214],[3.12132,1.12132],[1.707107,1.12132],[0.707107,2.12132]]],["trap",[[3.12132,1.12132],[3.535534,0.707107],[2.828427,0.0],[1.707107,1.12132]]],["long",[[2.828427,0.0],[1.414214,0.0],[0.0,1.414214],[0.707107,2.12132]]]]},{"n":23,"outline":[[3.585786,1.0],[2.585786,0.0],[2.0,0.0],[0.0,2.0],[5.414214,2.0],[4.414214,1.0]],"solution":[["penta",[[0.0,2.0],[1.414214,2.0],[2.414214,1.0],[2.0,1.0],[2.0,0.0]]],["long",[[4.414214,2.0],[4.414214,1.0],[2.414214,1.0],[1.414214,2.0]]],["trap",[[2.585786,0.0],[2.0,0.0],[2.0,1.0],[3.585786,1.0]]],["tri",[[5.414214,2.0],[4.414214,1.0],[4.414214,2.0]]]]},{"n":24,"outline":[[1.0,1.0],[0.0,0.0],[0.0,3.0],[4.0,3.0],[2.0,1.0],[1.0,2.0]],"solution":[["tri",[[2.0,2.0],[2.0,1.0],[1.0,2.0]]],["penta",[[2.0,1.0],[2.0,2.0],[1.585786,2.0],[2.585786,3.0],[4.0,3.0]]],["trap",[[1.585786,2.0],[1.0,2.0],[1.0,3.0],[2.585786,3.0]]],["long",[[0.0,3.0],[1.0,3.0],[1.0,1.0],[0.0,0.0]]]]},{"n":25,"outline":[[5.12132,2.12132],[3.0,0.0],[3.0,1.828427],[1.0,1.828427],[0.0,2.828427],[4.414214,2.828427]],"solution":[["tri",[[3.707107,2.12132],[3.0,2.828427],[4.414214,2.828427]]],["penta",[[3.0,2.828427],[3.707107,2.12132],[4.0,2.414214],[4.0,1.0],[3.0,0.0]]],["long",[[3.0,2.828427],[3.0,1.828427],[1.0,1.828427],[0.0,2.828427]]],["trap",[[4.0,2.414214],[4.414214,2.828427],[5.12132,2.12132],[4.0,1.0]]]]},{"n":26,"outline":[[0.0,2.12132],[2.12132,0.0],[2.828427,0.707107],[2.828427,2.12132],[2.0,2.12132],[3.0,3.12132],[0.0,3.12132]],"solution":[["tri",[[2.828427,0.707107],[2.828427,2.12132],[2.12132,1.414214]]],["penta",[[0.0,2.12132],[1.0,1.12132],[2.414214,1.12132],[2.12132,1.414214],[2.828427,2.12132]]],["long",[[0.0,3.12132],[0.0,2.12132],[2.0,2.12132],[3.0,3.12132]]],["trap",[[1.0,1.12132],[2.12132,0.0],[2.828427,0.707107],[2.414214,1.12132]]]]},{"n":27,"outline":[[4.0,1.0],[3.0,1.0],[3.0,0.0],[0.0,0.0],[0.585786,0.585786],[0.585786,2.0],[4.0,2.0]],"solution":[["penta",[[3.414214,2.0],[2.414214,1.0],[1.0,1.0],[1.292893,1.292893],[0.585786,2.0]]],["tri",[[1.292893,1.292893],[0.585786,0.585786],[0.585786,2.0]]],["long",[[0.0,0.0],[1.0,1.0],[3.0,1.0],[3.0,0.0]]],["trap",[[3.414214,2.0],[4.0,2.0],[4.0,1.0],[2.414214,1.0]]]]},{"n":28,"outline":[[3.0,2.0],[1.0,0.0],[1.0,1.0],[0.0,0.0],[0.0,3.0],[3.0,3.0],[2.0,2.0]],"solution":[["tri",[[0.0,1.0],[1.0,1.0],[0.0,0.0]]],["trap",[[0.585786,1.0],[0.0,1.0],[0.0,2.0],[1.585786,2.0]]],["penta",[[1.0,0.0],[1.0,1.0],[0.585786,1.0],[1.585786,2.0],[3.0,2.0]]],["long",[[3.0,3.0],[2.0,2.0],[0.0,2.0],[0.0,3.0]]]]},{"n":29,"outline":[[1.707107,0.292893],[0.0,2.0],[4.0,2.0],[3.0,1.0],[4.414214,1.0],[4.414214,0.0],[1.414214,0.0]],"solution":[["tri",[[4.0,2.0],[3.0,1.0],[3.0,2.0]]],["long",[[3.0,2.0],[3.0,1.0],[1.0,1.0],[0.0,2.0]]],["penta",[[3.828427,1.0],[2.828427,0.0],[1.414214,0.0],[1.707107,0.292893],[1.0,1.0]]],["trap",[[3.828427,1.0],[4.414214,1.0],[4.414214,0.0],[2.828427,0.0]]]]},{"n":30,"outline":[[2.707107,2.12132],[5.535534,2.12132],[3.414214,0.0],[3.0,0.414214],[0.0,0.414214],[0.0,1.414214],[3.414214,1.414214]],"solution":[["tri",[[2.707107,2.12132],[4.12132,2.12132],[3.414214,1.414214]]],["long",[[3.414214,0.0],[2.707107,0.707107],[4.12132,2.12132],[5.535534,2.12132]]],["penta",[[3.414214,1.414214],[2.707107,0.707107],[3.0,0.414214],[1.585786,0.414214],[0.585786,1.414214]]],["trap",[[1.585786,0.414214],[0.0,0.414214],[0.0,1.414214],[0.585786,1.414214]]]]},{"n":31,"outline":[[0.0,4.12132],[2.828427,4.12132],[2.828427,2.707107],[2.12132,2.0],[2.12132,0.0],[1.12132,0.0],[1.12132,3.0]],"solution":[["tri",[[2.12132,3.414214],[2.828427,4.12132],[2.828427,2.707107]]],["penta",[[2.828427,4.12132],[2.12132,3.414214],[2.414214,3.12132],[1.0,3.12132],[0.0,4.12132]]],["trap",[[2.414214,3.12132],[2.828427,2.707107],[2.12132,2.0],[1.0,3.12132]]],["long",[[1.12132,3.0],[2.12132,2.0],[2.12132,0.0],[1.12132,0.0]]]]},{"n":32,"outline":[[4.0,3.0],[4.0,0.0],[2.0,2.0],[1.0,2.0],[0.0,1.0],[0.0,2.0],[1.0,3.0]],"solution":[["long",[[0.0,2.0],[1.0,3.0],[3.0,3.0],[3.0,2.0]]],["tri",[[0.0,2.0],[1.0,2.0],[0.0,1.0]]],["trap",[[3.0,2.414214],[3.0,3.0],[4.0,3.0],[4.0,1.414214]]],["penta",[[2.0,2.0],[3.0,2.0],[3.0,2.414214],[4.0,1.414214],[4.0,0.0]]]]},{"n":33,"outline":[[0.707107,2.0],[4.12132,2.0],[3.414214,1.292893],[3.707107,1.0],[2.707107,0.0],[0.707107,0.0],[0.707107,0.585786],[0.0,1.292893]],"solution":[["penta",[[4.12132,2.0],[3.414214,1.292893],[3.707107,1.0],[2.292893,1.0],[1.292893,2.0]]],["trap",[[2.292893,1.0],[0.707107,1.0],[0.707107,2.0],[1.292893,2.0]]],["tri",[[0.707107,2.0],[0.707107,0.585786],[0.0,1.292893]]],["long",[[3.707107,1.0],[2.707107,0.0],[0.707107,0.0],[0.707107,1.0]]]]},{"n":34,"outline":[[4.0,1.0],[3.585786,1.0],[3.585786,2.0],[0.585786,2.0],[0.585786,1.0],[1.0,1.0],[0.0,0.0],[3.0,0.0]],"solution":[["tri",[[1.0,1.0],[0.0,0.0],[1.0,0.0]]],["trap",[[2.585786,1.0],[1.0,1.0],[1.0,0.0],[1.585786,0.0]]],["penta",[[1.585786,0.0],[3.0,0.0],[4.0,1.0],[3.585786,1.0],[3.585786,2.0]]],["long",[[0.585786,2.0],[0.585786,1.0],[2.585786,1.0],[3.585786,2.0]]]]},{"n":35,"outline":[[2.828427,1.414214],[2.828427,0.0],[1.414214,0.0],[0.0,1.414214],[0.707107,2.12132],[0.0,2.828427],[2.828427,2.828427],[2.12132,2.12132]],"solution":[["penta",[[2.828427,2.828427],[2.12132,2.12132],[2.414214,1.828427],[1.0,1.828427],[0.0,2.828427]]],["tri",[[1.0,1.828427],[2.414214,1.828427],[1.707107,1.12132]]],["trap",[[2.828427,0.0],[1.707107,1.12132],[2.414214,1.828427],[2.828427,1.414214]]],["long",[[2.828427,0.0],[1.414214,0.0],[0.0,1.414214],[0.707107,2.12132]]]]},{"n":36,"outline":[[3.585786,2.0],[1.414214,2.0],[2.414214,1.0],[3.0,1.0],[2.0,0.0],[0.0,2.0],[0.0,3.0],[3.585786,3.0]],"solution":[["penta",[[0.0,2.0],[1.414214,2.0],[2.414214,1.0],[2.0,1.0],[2.0,0.0]]],["tri",[[2.0,1.0],[3.0,1.0],[2.0,0.0]]],["trap",[[0.585786,2.0],[0.0,2.0],[0.0,3.0],[1.585786,3.0]]],["long",[[0.585786,2.0],[1.585786,3.0],[3.585786,3.0],[3.585786,2.0]]]]},{"n":37,"outline":[[1.585786,1.0],[1.585786,0.0],[1.0,0.0],[0.0,1.0],[1.0,2.0],[5.414214,2.0],[3.414214,0.0],[3.414214,1.0]],"solution":[["tri",[[0.0,1.0],[1.0,2.0],[1.0,1.0]]],["trap",[[0.0,1.0],[1.585786,1.0],[1.585786,0.0],[1.0,0.0]]],["long",[[4.0,2.0],[3.0,1.0],[1.0,1.0],[1.0,2.0]]],["penta",[[3.414214,0.0],[3.414214,1.0],[3.0,1.0],[4.0,2.0],[5.414214,2.0]]]]},{"n":38,"outline":[[1.0,3.0],[2.0,3.0],[2.0,2.414214],[5.0,2.414214],[4.0,1.414214],[2.0,1.414214],[2.0,0.0],[0.0,2.0]],"solution":[["tri",[[0.0,2.0],[1.0,3.0],[1.0,2.0]]],["penta",[[0.0,2.0],[1.0,2.0],[1.0,2.414214],[2.0,1.414214],[2.0,0.0]]],["trap",[[1.0,2.414214],[1.0,3.0],[2.0,3.0],[2.0,1.414214]]],["long",[[5.0,2.414214],[4.0,1.414214],[2.0,1.414214],[2.0,2.414214]]]]},{"n":39,"outline":[[3.292893,3.12132],[4.414214,2.0],[2.414214,0.0],[2.414214,1.0],[0.0,1.0],[0.0,2.0],[3.0,2.0],[1.87868,3.12132]],"solution":[["penta",[[2.414214,0.0],[2.414214,1.0],[2.0,1.0],[3.0,2.0],[4.414214,2.0]]],["trap",[[3.0,2.0],[2.585786,2.414214],[3.292893,3.12132],[4.414214,2.0]]],["long",[[3.0,2.0],[2.0,1.0],[0.0,1.0],[0.0,2.0]]],["tri",[[2.585786,2.414214],[1.87868,3.12132],[3.292893,3.12132]]]]},{"n":40,"outline":[[2.414214,2.828427],[3.828427,2.828427],[1.0,0.0],[1.0,0.414214],[0.0,0.414214],[1.414214,1.828427],[1.414214,4.828427],[2.414214,4.828427]],"solution":[["tri",[[2.414214,2.828427],[3.828427,2.828427],[3.12132,2.12132]]],["trap",[[2.0,2.414214],[2.414214,2.828427],[3.12132,2.12132],[2.0,1.0]]],["penta",[[2.0,2.414214],[2.0,1.0],[1.0,0.0],[1.0,0.414214],[0.0,0.414214]]],["long",[[1.414214,4.828427],[2.414214,4.828427],[2.414214,2.828427],[1.414214,1.828427]]]]},{"n":41,"outline":[[2.949747,4.363961],[2.535534,3.949747],[2.535534,2.535534],[3.949747,2.535534],[1.414214,0.0],[0.0,0.0],[1.535534,1.535534],[1.535534,4.363961]],"solution":[["trap",[[3.949747,2.535534],[2.828427,1.414214],[2.12132,2.12132],[2.535534,2.535534]]],["long",[[2.12132,2.12132],[2.828427,1.414214],[1.414214,0.0],[0.0,0.0]]],["penta",[[1.535534,4.363961],[2.242641,3.656854],[2.535534,3.949747],[2.535534,2.535534],[1.535534,1.535534]]],["tri",[[2.242641,3.656854],[1.535534,4.363961],[2.949747,4.363961]]]]},{"n":42,"outline":[[4.0,2.0],[5.0,1.0],[2.0,1.0],[1.0,0.0],[1.0,2.0],[0.0,2.0],[2.0,4.0],[2.0,2.0]],"solution":[["tri",[[2.0,1.0],[1.0,0.0],[1.0,1.0]]],["trap",[[2.0,2.585786],[2.0,1.0],[1.0,1.0],[1.0,1.585786]]],["penta",[[2.0,4.0],[2.0,2.585786],[1.0,1.585786],[1.0,2.0],[0.0,2.0]]],["long",[[2.0,1.0],[2.0,2.0],[4.0,2.0],[5.0,1.0]]]]},{"n":43,"outline":[[0.414214,2.0],[3.414214,2.0],[4.12132,1.292893],[3.414214,0.585786],[3.414214,0.0],[1.414214,0.0],[0.414214,1.0],[0.0,1.0],[0.707107,1.707107]],"solution":[["long",[[3.414214,1.0],[3.414214,0.0],[1.414214,0.0],[0.414214,1.0]]],["trap",[[1.828427,2.0],[3.414214,2.0],[3.414214,1.0],[2.828427,1.0]]],["tri",[[3.414214,0.585786],[3.414214,2.0],[4.12132,1.292893]]],["penta",[[0.0,1.0],[0.707107,1.707107],[0.414214,2.0],[1.828427,2.0],[2.828427,1.0]]]]},{"n":44,"outline":[[2.414214,0.0],[1.828427,0.0],[0.828427,1.0],[0.414214,1.0],[0.707107,1.292893],[0.0,2.0],[4.828427,2.0],[4.828427,1.0],[3.414214,1.0]],"solution":[["trap",[[2.414214,0.0],[1.828427,0.0],[1.828427,1.0],[3.414214,1.0]]],["tri",[[1.828427,0.0],[0.828427,1.0],[1.828427,1.0]]],["penta",[[2.828427,2.0],[1.828427,1.0],[0.414214,1.0],[0.707107,1.292893],[0.0,2.0]]],["long",[[1.828427,1.0],[2.828427,2.0],[4.828427,2.0],[4.828427,1.0]]]]},{"n":45,"outline":[[0.414214,2.0],[3.414214,2.0],[5.0,2.0],[3.292893,0.292893],[3.585786,0.0],[2.171573,0.0],[1.171573,1.0],[0.0,1.0],[0.707107,1.707107]],"solution":[["tri",[[0.707107,1.707107],[1.414214,1.0],[0.0,1.0]]],["long",[[3.414214,2.0],[3.414214,1.0],[1.414214,1.0],[0.414214,2.0]]],["trap",[[4.0,1.0],[3.414214,1.0],[3.414214,2.0],[5.0,2.0]]],["penta",[[4.0,1.0],[3.292893,0.292893],[3.585786,0.0],[2.171573,0.0],[1.171573,1.0]]]]},{"n":46,"outline":[[0.0,2.585786],[3.0,2.585786],[4.414214,2.585786],[2.414214,0.585786],[2.414214,1.585786],[2.0,1.585786],[1.0,0.585786],[1.0,0.0],[0.0,1.0]],"solution":[["trap",[[0.0,1.0],[0.0,1.585786],[1.0,1.585786],[1.0,0.0]]],["long",[[3.0,2.585786],[2.0,1.585786],[0.0,1.585786],[0.0,2.585786]]],["tri",[[2.0,1.585786],[1.0,0.585786],[1.0,1.585786]]],["penta",[[2.414214,0.585786],[2.414214,1.585786],[2.0,1.585786],[3.0,2.585786],[4.414214,2.585786]]]]},{"n":47,"outline":[[0.0,2.585786],[3.0,2.585786],[3.0,0.0],[0.171573,0.0],[0.87868,0.707107],[0.585786,1.0],[2.0,1.0],[2.0,1.585786],[0.0,1.585786]],"solution":[["tri",[[3.0,1.585786],[2.0,1.585786],[3.0,2.585786]]],["trap",[[2.0,1.0],[2.0,1.585786],[3.0,1.585786],[3.0,0.0]]],["penta",[[0.171573,0.0],[0.87868,0.707107],[0.585786,1.0],[2.0,1.0],[3.0,0.0]]],["long",[[3.0,2.585786],[2.0,1.585786],[0.0,1.585786],[0.0,2.585786]]]]},{"n":48,"outline":[[0.414214,2.0],[0.707107,1.707107],[0.0,1.0],[2.242641,1.0],[2.242641,0.0],[3.828427,0.0],[3.828427,1.0],[4.828427,1.0],[4.828427,2.0]],"solution":[["penta",[[2.828427,1.0],[1.828427,2.0],[0.414214,2.0],[0.707107,1.707107],[0.0,1.0]]],["long",[[1.828427,2.0],[2.828427,1.0],[4.828427,1.0],[4.828427,2.0]]],["trap",[[2.828427,1.0],[2.242641,1.0],[2.242641,0.0],[3.828427,0.0]]],["tri",[[2.828427,1.0],[3.828427,0.0],[3.828427,1.0]]]]},{"n":49,"outline":[[1.585786,2.585786],[1.585786,2.0],[3.0,2.0],[1.0,0.0],[0.0,1.0],[0.585786,1.0],[0.585786,3.585786],[3.585786,3.585786],[2.585786,2.585786]],"solution":[["tri",[[1.0,0.0],[0.0,1.0],[1.0,1.0]]],["penta",[[1.0,0.0],[1.0,1.0],[0.585786,1.0],[1.585786,2.0],[3.0,2.0]]],["trap",[[0.585786,1.0],[0.585786,2.585786],[1.585786,2.585786],[1.585786,2.0]]],["long",[[3.585786,3.585786],[2.585786,2.585786],[0.585786,2.585786],[0.585786,3.585786]]]]},{"n":50,"outline":[[2.0,0.0],[0.0,2.0],[1.414214,2.0],[1.414214,2.414214],[0.414214,3.414214],[0.414214,4.0],[2.414214,4.0],[2.414214,1.0],[3.0,1.0]],"solution":[["trap",[[0.414214,3.414214],[0.414214,4.0],[1.414214,4.0],[1.414214,2.414214]]],["long",[[2.414214,1.0],[1.414214,2.0],[1.414214,4.0],[2.414214,4.0]]],["penta",[[0.0,2.0],[1.414214,2.0],[2.414214,1.0],[2.0,1.0],[2.0,0.0]]],["tri",[[2.0,1.0],[3.0,1.0],[2.0,0.0]]]]}];
+// ---------- Sprachen (Texte aus quellen/texte.json) ----------
+const I18N = {"de":{"name":"Deutsch","form":"Form","time":"Zeit","movesLbl":"Züge","potential":"Punkte möglich","pause":"Pause","resume":"Weiter","hint":"Tipp (−150)","hintTitle":"Tipp (−150 Punkte)","shuffle":"Neu mischen","solve":"Lösung zeigen","pick":"Formen wählen","privacy":"Datenschutz","rotL":"Gegen den Uhrzeigersinn drehen","rotR":"Im Uhrzeigersinn drehen","flip":"Spiegeln","nr":"Nr. {n}","pts":"P","best":"Bestwert: {pts} in {t}","notSolved":"Noch nicht gelöst","total":"Gesamtpunktzahl: {t}","solvedOf":"{c} von {n} Formen gelöst","won":"Geschafft! Form {n}","pointsW":{"one":"{n} Punkt","other":"{n} Punkte"},"movesW":{"one":"{n} Zug","other":"{n} Züge"},"hintsW":{"one":"{n} Tipp","other":"{n} Tipps"},"statsTpl":"Zeit {t} · {moves}{hints}","newBest":"Neuer Bestwert!","first":"Erste Lösung dieser Form.","bestStays":"Bestwert bleibt {pts}.","next":"Nächste ungelöste Form ({n})","view":"Ansehen","solTitle":"Lösung von Form {n}","solNoPts":"Für eine angezeigte Lösung gibt es keine Punkte.","retry":"Nochmal versuchen","pauseText":"Die Zeit ist angehalten. Die Form ist ausgeblendet.","intro":"Lege aus den vier Teilen jeweils eine der {n} Formen nach.<br>Wähle eine Form aus der Liste, um zu starten.","helpTouch":"Mit dem Finger ziehen zum Verschieben · Doppeltipp oder ⟲/⟳ zum Drehen · ⇋ zum Spiegeln","helpMouse":"Ziehen zum Verschieben · Doppelklick, Mausrad oder R zum Drehen · F zum Spiegeln · Leertaste für Pause","start":"Mit Form 1 beginnen","lang":"Sprache","updReady":"Eine neue Version der App ist bereit.","updRestart":"Neu starten","coco":"Auch interessant: Concept Coach – Trainings-App für Android"},"en":{"name":"English","form":"Shape","time":"Time","movesLbl":"Moves","potential":"Points available","pause":"Pause","resume":"Resume","hint":"Hint (−150)","hintTitle":"Hint (−150 points)","shuffle":"Shuffle","solve":"Show solution","pick":"Choose a shape","privacy":"Privacy","rotL":"Rotate counterclockwise","rotR":"Rotate clockwise","flip":"Flip","nr":"No. {n}","pts":"pts","best":"Best: {pts} in {t}","notSolved":"Not solved yet","total":"Total score: {t}","solvedOf":"{c} of {n} shapes solved","won":"Solved! Shape {n}","pointsW":{"one":"{n} point","other":"{n} points"},"movesW":{"one":"{n} move","other":"{n} moves"},"hintsW":{"one":"{n} hint","other":"{n} hints"},"statsTpl":"Time {t} · {moves}{hints}","newBest":"New personal best!","first":"First time solving this shape.","bestStays":"Your best stays at {pts}.","next":"Next unsolved shape ({n})","view":"Take a look","solTitle":"Solution for shape {n}","solNoPts":"Revealed solutions earn no points.","retry":"Try again","pauseText":"The clock is stopped and the shape is hidden.","intro":"Rebuild each of the {n} shapes using the four pieces.<br>Pick a shape from the list to start.","helpTouch":"Drag with your finger to move · double-tap or ⟲/⟳ to rotate · ⇋ to flip","helpMouse":"Drag to move · double-click, mouse wheel or R to rotate · F to flip · space to pause","start":"Start with shape 1","lang":"Language","updReady":"A new version of the app is ready.","updRestart":"Restart","coco":"Also worth a look: Concept Coach – workout app for Android"},"es":{"name":"Español","form":"Figura","time":"Tiempo","movesLbl":"Movimientos","potential":"Puntos posibles","pause":"Pausa","resume":"Continuar","hint":"Pista (−150)","hintTitle":"Pista (−150 puntos)","shuffle":"Mezclar","solve":"Ver solución","pick":"Elige una figura","privacy":"Privacidad","rotL":"Girar a la izquierda","rotR":"Girar a la derecha","flip":"Voltear","nr":"N.º {n}","pts":"pts","best":"Récord: {pts} en {t}","notSolved":"Aún sin resolver","total":"Puntuación total: {t}","solvedOf":"{c} de {n} figuras resueltas","won":"¡Resuelto! Figura {n}","pointsW":{"one":"{n} punto","other":"{n} puntos"},"movesW":{"one":"{n} movimiento","other":"{n} movimientos"},"hintsW":{"one":"{n} pista","other":"{n} pistas"},"statsTpl":"Tiempo {t} · {moves}{hints}","newBest":"¡Nuevo récord!","first":"Primera vez que resuelves esta figura.","bestStays":"Tu récord sigue siendo {pts}.","next":"Siguiente figura sin resolver ({n})","view":"Ver","solTitle":"Solución de la figura {n}","solNoPts":"Las soluciones mostradas no dan puntos.","retry":"Intentar de nuevo","pauseText":"El reloj está detenido y la figura está oculta.","intro":"Reconstruye cada una de las {n} figuras con las cuatro piezas.<br>Elige una figura de la lista para empezar.","helpTouch":"Arrastra con el dedo para mover · doble toque o ⟲/⟳ para girar · ⇋ para voltear","helpMouse":"Arrastra para mover · doble clic, rueda del ratón o R para girar · F para voltear · espacio para pausar","start":"Empezar con la figura 1","lang":"Idioma","updReady":"Hay una nueva versión de la app lista.","updRestart":"Reiniciar","coco":"También te puede interesar: Concept Coach, app de entrenamiento para Android"},"pt":{"name":"Português","form":"Forma","time":"Tempo","movesLbl":"Jogadas","potential":"Pontos possíveis","pause":"Pausa","resume":"Continuar","hint":"Dica (−150)","hintTitle":"Dica (−150 pontos)","shuffle":"Embaralhar","solve":"Mostrar solução","pick":"Escolha uma forma","privacy":"Privacidade","rotL":"Girar para a esquerda","rotR":"Girar para a direita","flip":"Espelhar","nr":"N.º {n}","pts":"pts","best":"Recorde: {pts} em {t}","notSolved":"Ainda não resolvida","total":"Pontuação total: {t}","solvedOf":"{c} de {n} formas resolvidas","won":"Resolvido! Forma {n}","pointsW":{"one":"{n} ponto","other":"{n} pontos"},"movesW":{"one":"{n} jogada","other":"{n} jogadas"},"hintsW":{"one":"{n} dica","other":"{n} dicas"},"statsTpl":"Tempo {t} · {moves}{hints}","newBest":"Novo recorde!","first":"Primeira vez que resolve esta forma.","bestStays":"O seu recorde continua {pts}.","next":"Próxima forma por resolver ({n})","view":"Ver","solTitle":"Solução da forma {n}","solNoPts":"Soluções mostradas não dão pontos.","retry":"Tentar novamente","pauseText":"O relógio está parado e a forma está oculta.","intro":"Reconstrua cada uma das {n} formas com as quatro peças.<br>Escolha uma forma na lista para começar.","helpTouch":"Arraste com o dedo para mover · toque duplo ou ⟲/⟳ para girar · ⇋ para espelhar","helpMouse":"Arraste para mover · clique duplo, roda de rolagem ou R para girar · F para espelhar · espaço para pausar","start":"Começar com a forma 1","lang":"Idioma","updReady":"Uma nova versão do app está pronta.","updRestart":"Reiniciar","coco":"Veja também: Concept Coach – app de treino para Android"},"it":{"name":"Italiano","form":"Figura","time":"Tempo","movesLbl":"Mosse","potential":"Punti possibili","pause":"Pausa","resume":"Riprendi","hint":"Aiuto (−150)","hintTitle":"Aiuto (−150 punti)","shuffle":"Mescola","solve":"Mostra soluzione","pick":"Scegli una figura","privacy":"Privacy","rotL":"Ruota in senso antiorario","rotR":"Ruota in senso orario","flip":"Rifletti","nr":"N. {n}","pts":"pt","best":"Record: {pts} in {t}","notSolved":"Non ancora risolta","total":"Punteggio totale: {t}","solvedOf":"{c} di {n} figure risolte","won":"Risolta! Figura {n}","pointsW":{"one":"{n} punto","other":"{n} punti"},"movesW":{"one":"{n} mossa","other":"{n} mosse"},"hintsW":{"one":"{n} aiuto","other":"{n} aiuti"},"statsTpl":"Tempo {t} · {moves}{hints}","newBest":"Nuovo record!","first":"Prima volta che risolvi questa figura.","bestStays":"Il tuo record resta {pts}.","next":"Prossima figura non risolta ({n})","view":"Guarda","solTitle":"Soluzione della figura {n}","solNoPts":"Le soluzioni mostrate non danno punti.","retry":"Riprova","pauseText":"Il tempo è fermo e la figura è nascosta.","intro":"Ricostruisci ciascuna delle {n} figure con i quattro pezzi.<br>Scegli una figura dall’elenco per iniziare.","helpTouch":"Trascina con il dito per spostare · doppio tocco o ⟲/⟳ per ruotare · ⇋ per riflettere","helpMouse":"Trascina per spostare · doppio clic, rotellina o R per ruotare · F per riflettere · spazio per la pausa","start":"Inizia con la figura 1","lang":"Lingua","updReady":"Una nuova versione dell'app è pronta.","updRestart":"Riavvia","coco":"Da scoprire: Concept Coach – app di allenamento per Android"},"nl":{"name":"Nederlands","form":"Figuur","time":"Tijd","movesLbl":"Zetten","potential":"Mogelijke punten","pause":"Pauze","resume":"Verder","hint":"Hint (−150)","hintTitle":"Hint (−150 punten)","shuffle":"Opnieuw schudden","solve":"Oplossing tonen","pick":"Kies een figuur","privacy":"Privacy","rotL":"Linksom draaien","rotR":"Rechtsom draaien","flip":"Spiegelen","nr":"Nr. {n}","pts":"ptn","best":"Record: {pts} in {t}","notSolved":"Nog niet opgelost","total":"Totaalscore: {t}","solvedOf":"{c} van {n} figuren opgelost","won":"Gelukt! Figuur {n}","pointsW":{"one":"{n} punt","other":"{n} punten"},"movesW":{"one":"{n} zet","other":"{n} zetten"},"hintsW":{"one":"{n} hint","other":"{n} hints"},"statsTpl":"Tijd {t} · {moves}{hints}","newBest":"Nieuw record!","first":"Eerste keer dat je deze figuur oplost.","bestStays":"Je record blijft {pts}.","next":"Volgende onopgeloste figuur ({n})","view":"Bekijken","solTitle":"Oplossing van figuur {n}","solNoPts":"Een getoonde oplossing levert geen punten op.","retry":"Opnieuw proberen","pauseText":"De klok staat stil en de figuur is verborgen.","intro":"Leg elk van de {n} figuren na met de vier stukken.<br>Kies een figuur uit de lijst om te beginnen.","helpTouch":"Sleep met je vinger om te verplaatsen · dubbeltik of ⟲/⟳ om te draaien · ⇋ om te spiegelen","helpMouse":"Slepen om te verplaatsen · dubbelklik, scrollwiel of R om te draaien · F om te spiegelen · spatie voor pauze","start":"Begin met figuur 1","lang":"Taal","updReady":"Een nieuwe versie van de app is klaar.","updRestart":"Herstarten","coco":"Ook interessant: Concept Coach – trainingsapp voor Android"},"pl":{"name":"Polski","form":"Kształt","time":"Czas","movesLbl":"Ruchy","potential":"Możliwe punkty","pause":"Pauza","resume":"Wznów","hint":"Podpowiedź (−150)","hintTitle":"Podpowiedź (−150 pkt)","shuffle":"Wymieszaj","solve":"Pokaż rozwiązanie","pick":"Wybierz kształt","privacy":"Prywatność","rotL":"Obróć w lewo","rotR":"Obróć w prawo","flip":"Odbij","nr":"Nr {n}","pts":"pkt","best":"Rekord: {pts} w {t}","notSolved":"Jeszcze nierozwiązany","total":"Wynik łączny: {t}","solvedOf":"Rozwiązano {c} z {n} kształtów","won":"Udało się! Kształt {n}","pointsW":{"one":"{n} punkt","few":"{n} punkty","many":"{n} punktów","other":"{n} punktu"},"movesW":{"one":"{n} ruch","few":"{n} ruchy","many":"{n} ruchów","other":"{n} ruchu"},"hintsW":{"one":"{n} podpowiedź","few":"{n} podpowiedzi","many":"{n} podpowiedzi","other":"{n} podpowiedzi"},"statsTpl":"Czas {t} · {moves}{hints}","newBest":"Nowy rekord!","first":"Pierwsze rozwiązanie tego kształtu.","bestStays":"Twój rekord to nadal {pts}.","next":"Następny nierozwiązany kształt ({n})","view":"Zobacz","solTitle":"Rozwiązanie kształtu {n}","solNoPts":"Za pokazane rozwiązanie nie ma punktów.","retry":"Spróbuj ponownie","pauseText":"Czas jest zatrzymany, a kształt ukryty.","intro":"Ułóż każdy z {n} kształtów z czterech elementów.<br>Wybierz kształt z listy, aby zacząć.","helpTouch":"Przeciągnij palcem, aby przesunąć · stuknij dwukrotnie lub ⟲/⟳, aby obrócić · ⇋, aby odbić","helpMouse":"Przeciągnij, aby przesunąć · dwuklik, kółko myszy lub R, aby obrócić · F, aby odbić · spacja – pauza","start":"Zacznij od kształtu 1","lang":"Język","updReady":"Nowa wersja aplikacji jest gotowa.","updRestart":"Uruchom ponownie","coco":"Zobacz też: Concept Coach – aplikacja treningowa na Androida"},"ru":{"name":"Русский","form":"Фигура","time":"Время","movesLbl":"Ходы","potential":"Можно набрать","pause":"Пауза","resume":"Продолжить","hint":"Подсказка (−150)","hintTitle":"Подсказка (−150 очков)","shuffle":"Перемешать","solve":"Показать решение","pick":"Выберите фигуру","privacy":"Конфиденциальность","rotL":"Повернуть против часовой стрелки","rotR":"Повернуть по часовой стрелке","flip":"Отразить","nr":"№ {n}","pts":"оч.","best":"Рекорд: {pts} за {t}","notSolved":"Ещё не решена","total":"Всего очков: {t}","solvedOf":"Решено {c} из {n} фигур","won":"Готово! Фигура {n}","pointsW":{"one":"{n} очко","few":"{n} очка","many":"{n} очков","other":"{n} очка"},"movesW":{"one":"{n} ход","few":"{n} хода","many":"{n} ходов","other":"{n} хода"},"hintsW":{"one":"{n} подсказка","few":"{n} подсказки","many":"{n} подсказок","other":"{n} подсказки"},"statsTpl":"Время {t} · {moves}{hints}","newBest":"Новый рекорд!","first":"Эта фигура решена впервые.","bestStays":"Ваш рекорд по-прежнему {pts}.","next":"Следующая нерешённая фигура ({n})","view":"Посмотреть","solTitle":"Решение фигуры {n}","solNoPts":"За показанное решение очки не начисляются.","retry":"Попробовать снова","pauseText":"Время остановлено, фигура скрыта.","intro":"Соберите каждую из {n} фигур из четырёх деталей.<br>Выберите фигуру в списке, чтобы начать.","helpTouch":"Перетаскивайте пальцем · двойное касание или ⟲/⟳ — поворот · ⇋ — отражение","helpMouse":"Перетаскивайте мышью · двойной щелчок, колесо мыши или R — поворот · F — отражение · пробел — пауза","start":"Начать с фигуры 1","lang":"Язык","updReady":"Новая версия приложения готова.","updRestart":"Перезапустить","coco":"Вам также может понравиться: Concept Coach — приложение для тренировок на Android"},"hu":{"name":"Magyar","form":"Alakzat","time":"Idő","movesLbl":"Lépések","potential":"Elérhető pont","pause":"Szünet","resume":"Folytatás","hint":"Tipp (−150)","hintTitle":"Tipp (−150 pont)","shuffle":"Újrakeverés","solve":"Megoldás mutatása","pick":"Válassz alakzatot","privacy":"Adatvédelem","rotL":"Forgatás balra","rotR":"Forgatás jobbra","flip":"Tükrözés","nr":"{n}.","pts":"p","best":"Rekord: {pts}, idő: {t}","notSolved":"Még nincs megoldva","total":"Összpontszám: {t}","solvedOf":"{n} alakzatból {c} megoldva","won":"Sikerült! {n}. alakzat","pointsW":{"other":"{n} pont"},"movesW":{"other":"{n} lépés"},"hintsW":{"other":"{n} tipp"},"statsTpl":"Idő: {t} · {moves}{hints}","newBest":"Új rekord!","first":"Ezt az alakzatot most oldottad meg először.","bestStays":"A rekordod továbbra is {pts}.","next":"Következő megoldatlan alakzat ({n})","view":"Megnézem","solTitle":"A(z) {n}. alakzat megoldása","solNoPts":"A megmutatott megoldásért nem jár pont.","retry":"Újra","pauseText":"Az idő megállt, az alakzat el van rejtve.","intro":"Rakd ki mind a(z) {n} alakzatot a négy elemből.<br>Válassz egy alakzatot a listából a kezdéshez.","helpTouch":"Húzd ujjal a mozgatáshoz · dupla koppintás vagy ⟲/⟳: forgatás · ⇋: tükrözés","helpMouse":"Húzd a mozgatáshoz · dupla kattintás, egérgörgő vagy R: forgatás · F: tükrözés · szóköz: szünet","start":"Kezdés az 1. alakzattal","lang":"Nyelv","updReady":"Az alkalmazás új verziója készen áll.","updRestart":"Újraindítás","coco":"Ez is érdekelhet: Concept Coach – edzésalkalmazás Androidra"},"da":{"name":"Dansk","form":"Figur","time":"Tid","movesLbl":"Træk","potential":"Mulige point","pause":"Pause","resume":"Fortsæt","hint":"Tip (−150)","hintTitle":"Tip (−150 point)","shuffle":"Bland igen","solve":"Vis løsning","pick":"Vælg en figur","privacy":"Privatliv","rotL":"Drej mod uret","rotR":"Drej med uret","flip":"Spejlvend","nr":"Nr. {n}","pts":"p","best":"Rekord: {pts} på {t}","notSolved":"Endnu ikke løst","total":"Samlet score: {t}","solvedOf":"{c} af {n} figurer løst","won":"Klaret! Figur {n}","pointsW":{"other":"{n} point"},"movesW":{"other":"{n} træk"},"hintsW":{"other":"{n} tip"},"statsTpl":"Tid {t} · {moves}{hints}","newBest":"Ny rekord!","first":"Første gang du løser denne figur.","bestStays":"Din rekord er stadig {pts}.","next":"Næste uløste figur ({n})","view":"Se","solTitle":"Løsning på figur {n}","solNoPts":"En vist løsning giver ingen point.","retry":"Prøv igen","pauseText":"Uret er stoppet, og figuren er skjult.","intro":"Byg hver af de {n} figurer med de fire brikker.<br>Vælg en figur på listen for at begynde.","helpTouch":"Træk med fingeren for at flytte · dobbelttryk eller ⟲/⟳ for at dreje · ⇋ for at spejlvende","helpMouse":"Træk for at flytte · dobbeltklik, musehjul eller R for at dreje · F for at spejlvende · mellemrum for pause","start":"Start med figur 1","lang":"Sprog","updReady":"En ny version af appen er klar.","updRestart":"Genstart","coco":"Se også: Concept Coach – træningsapp til Android"},"no":{"name":"Norsk","form":"Figur","time":"Tid","movesLbl":"Trekk","potential":"Mulige poeng","pause":"Pause","resume":"Fortsett","hint":"Tips (−150)","hintTitle":"Tips (−150 poeng)","shuffle":"Stokk om","solve":"Vis løsning","pick":"Velg en figur","privacy":"Personvern","rotL":"Roter mot klokken","rotR":"Roter med klokken","flip":"Speilvend","nr":"Nr. {n}","pts":"p","best":"Rekord: {pts} på {t}","notSolved":"Ikke løst ennå","total":"Totalpoeng: {t}","solvedOf":"{c} av {n} figurer løst","won":"Klart! Figur {n}","pointsW":{"other":"{n} poeng"},"movesW":{"other":"{n} trekk"},"hintsW":{"other":"{n} tips"},"statsTpl":"Tid {t} · {moves}{hints}","newBest":"Ny rekord!","first":"Første gang du løser denne figuren.","bestStays":"Rekorden din er fortsatt {pts}.","next":"Neste uløste figur ({n})","view":"Se","solTitle":"Løsning for figur {n}","solNoPts":"En vist løsning gir ingen poeng.","retry":"Prøv igjen","pauseText":"Klokken er stoppet, og figuren er skjult.","intro":"Bygg hver av de {n} figurene med de fire brikkene.<br>Velg en figur i listen for å begynne.","helpTouch":"Dra med fingeren for å flytte · dobbelttrykk eller ⟲/⟳ for å rotere · ⇋ for å speilvende","helpMouse":"Dra for å flytte · dobbeltklikk, musehjul eller R for å rotere · F for å speilvende · mellomrom for pause","start":"Start med figur 1","lang":"Språk","updReady":"En ny versjon av appen er klar.","updRestart":"Start på nytt","coco":"Se også: Concept Coach – treningsapp for Android"},"sv":{"name":"Svenska","form":"Figur","time":"Tid","movesLbl":"Drag","potential":"Möjliga poäng","pause":"Paus","resume":"Fortsätt","hint":"Tips (−150)","hintTitle":"Tips (−150 poäng)","shuffle":"Blanda om","solve":"Visa lösning","pick":"Välj en figur","privacy":"Integritet","rotL":"Rotera moturs","rotR":"Rotera medurs","flip":"Spegelvänd","nr":"Nr {n}","pts":"p","best":"Rekord: {pts} på {t}","notSolved":"Inte löst än","total":"Total poäng: {t}","solvedOf":"{c} av {n} figurer lösta","won":"Klart! Figur {n}","pointsW":{"other":"{n} poäng"},"movesW":{"other":"{n} drag"},"hintsW":{"other":"{n} tips"},"statsTpl":"Tid {t} · {moves}{hints}","newBest":"Nytt rekord!","first":"Första gången du löser den här figuren.","bestStays":"Ditt rekord är fortfarande {pts}.","next":"Nästa olösta figur ({n})","view":"Titta","solTitle":"Lösning för figur {n}","solNoPts":"En visad lösning ger inga poäng.","retry":"Försök igen","pauseText":"Klockan är stoppad och figuren är dold.","intro":"Bygg var och en av de {n} figurerna med de fyra bitarna.<br>Välj en figur i listan för att börja.","helpTouch":"Dra med fingret för att flytta · dubbeltryck eller ⟲/⟳ för att rotera · ⇋ för att spegelvända","helpMouse":"Dra för att flytta · dubbelklick, mushjul eller R för att rotera · F för att spegelvända · mellanslag för paus","start":"Börja med figur 1","lang":"Språk","updReady":"En ny version av appen är klar.","updRestart":"Starta om","coco":"Se även: Concept Coach – träningsapp för Android"},"fi":{"name":"Suomi","form":"Kuvio","time":"Aika","movesLbl":"Siirrot","potential":"Mahdolliset pisteet","pause":"Tauko","resume":"Jatka","hint":"Vihje (−150)","hintTitle":"Vihje (−150 pistettä)","shuffle":"Sekoita","solve":"Näytä ratkaisu","pick":"Valitse kuvio","privacy":"Tietosuoja","rotL":"Kierrä vastapäivään","rotR":"Kierrä myötäpäivään","flip":"Peilaa","nr":"Nro {n}","pts":"p","best":"Ennätys: {pts}, aika {t}","notSolved":"Ei vielä ratkaistu","total":"Kokonaispisteet: {t}","solvedOf":"{c}/{n} kuviota ratkaistu","won":"Onnistui! Kuvio {n}","pointsW":{"one":"{n} piste","other":"{n} pistettä"},"movesW":{"one":"{n} siirto","other":"{n} siirtoa"},"hintsW":{"one":"{n} vihje","other":"{n} vihjettä"},"statsTpl":"Aika {t} · {moves}{hints}","newBest":"Uusi ennätys!","first":"Ratkaisit tämän kuvion ensimmäistä kertaa.","bestStays":"Ennätyksesi on edelleen {pts}.","next":"Seuraava ratkaisematon kuvio ({n})","view":"Katso","solTitle":"Kuvion {n} ratkaisu","solNoPts":"Näytetystä ratkaisusta ei saa pisteitä.","retry":"Yritä uudelleen","pauseText":"Kello on pysäytetty ja kuvio piilotettu.","intro":"Kokoa jokainen {n} kuviosta neljästä palasta.<br>Aloita valitsemalla kuvio luettelosta.","helpTouch":"Siirrä vetämällä sormella · kaksoisnapautus tai ⟲/⟳ kiertää · ⇋ peilaa","helpMouse":"Siirrä vetämällä · kaksoisnapsautus, hiiren rulla tai R kiertää · F peilaa · välilyönti = tauko","start":"Aloita kuviosta 1","lang":"Kieli","updReady":"Sovelluksen uusi versio on valmis.","updRestart":"Käynnistä uudelleen","coco":"Tutustu myös: Concept Coach – treenisovellus Androidille"},"cs":{"name":"Čeština","form":"Tvar","time":"Čas","movesLbl":"Tahy","potential":"Možné body","pause":"Pauza","resume":"Pokračovat","hint":"Nápověda (−150)","hintTitle":"Nápověda (−150 bodů)","shuffle":"Zamíchat","solve":"Ukázat řešení","pick":"Vyber tvar","privacy":"Soukromí","rotL":"Otočit proti směru hodin","rotR":"Otočit po směru hodin","flip":"Převrátit","nr":"č. {n}","pts":"b.","best":"Rekord: {pts} za {t}","notSolved":"Zatím nevyřešeno","total":"Celkové skóre: {t}","solvedOf":"Vyřešeno {c} z {n} tvarů","won":"Hotovo! Tvar {n}","pointsW":{"one":"{n} bod","few":"{n} body","many":"{n} bodu","other":"{n} bodů"},"movesW":{"one":"{n} tah","few":"{n} tahy","many":"{n} tahu","other":"{n} tahů"},"hintsW":{"one":"{n} nápověda","few":"{n} nápovědy","many":"{n} nápovědy","other":"{n} nápověd"},"statsTpl":"Čas {t} · {moves}{hints}","newBest":"Nový rekord!","first":"Tento tvar máš vyřešený poprvé.","bestStays":"Tvůj rekord zůstává {pts}.","next":"Další nevyřešený tvar ({n})","view":"Prohlédnout","solTitle":"Řešení tvaru {n}","solNoPts":"Za zobrazené řešení nejsou body.","retry":"Zkusit znovu","pauseText":"Čas je zastaven a tvar je skrytý.","intro":"Slož každý z {n} tvarů ze čtyř dílků.<br>Začni výběrem tvaru ze seznamu.","helpTouch":"Přetáhni prstem pro posun · dvojité klepnutí nebo ⟲/⟳ pro otočení · ⇋ pro převrácení","helpMouse":"Přetáhni pro posun · dvojklik, kolečko myši nebo R pro otočení · F pro převrácení · mezerník pro pauzu","start":"Začít tvarem 1","lang":"Jazyk","updReady":"Nová verze aplikace je připravena.","updRestart":"Restartovat","coco":"Mohlo by vás zajímat: Concept Coach – tréninková aplikace pro Android"},"tr":{"name":"Türkçe","form":"Şekil","time":"Süre","movesLbl":"Hamle","potential":"Olası puan","pause":"Duraklat","resume":"Devam","hint":"İpucu (−150)","hintTitle":"İpucu (−150 puan)","shuffle":"Karıştır","solve":"Çözümü göster","pick":"Bir şekil seç","privacy":"Gizlilik","rotL":"Saat yönünün tersine döndür","rotR":"Saat yönünde döndür","flip":"Ters çevir","nr":"No. {n}","pts":"p","best":"Rekor: {pts}, süre {t}","notSolved":"Henüz çözülmedi","total":"Toplam puan: {t}","solvedOf":"{n} şekilden {c} tanesi çözüldü","won":"Başardın! Şekil {n}","pointsW":{"other":"{n} puan"},"movesW":{"other":"{n} hamle"},"hintsW":{"other":"{n} ipucu"},"statsTpl":"Süre {t} · {moves}{hints}","newBest":"Yeni rekor!","first":"Bu şekli ilk kez çözdün.","bestStays":"Rekorun hâlâ {pts}.","next":"Sıradaki çözülmemiş şekil ({n})","view":"İncele","solTitle":"Şekil {n} çözümü","solNoPts":"Gösterilen çözüm puan kazandırmaz.","retry":"Tekrar dene","pauseText":"Süre durduruldu ve şekil gizlendi.","intro":"{n} şeklin her birini dört parçayla oluştur.<br>Başlamak için listeden bir şekil seç.","helpTouch":"Taşımak için parmağınla sürükle · döndürmek için çift dokun veya ⟲/⟳ · ters çevirmek için ⇋","helpMouse":"Taşımak için sürükle · döndürmek için çift tıkla, fare tekerleği veya R · ters çevirmek için F · duraklatmak için boşluk","start":"Şekil 1 ile başla","lang":"Dil","updReady":"Uygulamanın yeni sürümü hazır.","updRestart":"Yeniden başlat","coco":"Buna da göz atın: Concept Coach – Android için antrenman uygulaması"},"ar":{"name":"العربية","dir":"rtl","form":"الشكل","time":"الوقت","movesLbl":"الحركات","potential":"النقاط الممكنة","pause":"إيقاف مؤقت","resume":"متابعة","hint":"تلميح (−150)","hintTitle":"تلميح (−150 نقطة)","shuffle":"خلط من جديد","solve":"عرض الحل","pick":"اختر شكلاً","privacy":"الخصوصية","rotL":"تدوير عكس عقارب الساعة","rotR":"تدوير مع عقارب الساعة","flip":"قلب","nr":"رقم {n}","pts":"ن","best":"أفضل نتيجة: {pts} في {t}","notSolved":"لم يُحل بعد","total":"مجموع النقاط: {t}","solvedOf":"تم حل {c} من {n} شكلاً","won":"أحسنت! الشكل {n}","pointsW":{"zero":"{n} نقطة","one":"نقطة واحدة","two":"نقطتان","few":"{n} نقاط","many":"{n} نقطة","other":"{n} نقطة"},"movesW":{"zero":"{n} حركة","one":"حركة واحدة","two":"حركتان","few":"{n} حركات","many":"{n} حركة","other":"{n} حركة"},"hintsW":{"zero":"{n} تلميح","one":"تلميح واحد","two":"تلميحان","few":"{n} تلميحات","many":"{n} تلميحًا","other":"{n} تلميح"},"statsTpl":"الوقت {t} · {moves}{hints}","newBest":"رقم قياسي جديد!","first":"هذه أول مرة تحل فيها هذا الشكل.","bestStays":"أفضل نتيجة لك ما زالت {pts}.","next":"الشكل التالي غير المحلول ({n})","view":"عرض","solTitle":"حل الشكل {n}","solNoPts":"لا تُحتسب نقاط للحل المعروض.","retry":"حاول مرة أخرى","pauseText":"الوقت متوقف والشكل مخفي.","intro":"أعد بناء كل شكل من الأشكال الـ {n} باستخدام القطع الأربع.<br>اختر شكلاً من القائمة للبدء.","helpTouch":"اسحب بإصبعك للتحريك · انقر مرتين أو ⟲/⟳ للتدوير · ⇋ للقلب","helpMouse":"اسحب للتحريك · نقر مزدوج أو عجلة الفأرة أو R للتدوير · F للقلب · المسافة للإيقاف المؤقت","start":"ابدأ بالشكل 1","lang":"اللغة","updReady":"إصدار جديد من التطبيق جاهز.","updRestart":"إعادة التشغيل","coco":"قد يهمك أيضًا: Concept Coach – تطبيق تمارين لنظام Android"},"zh":{"name":"中文","form":"形状","time":"时间","movesLbl":"步数","potential":"可得分","pause":"暂停","resume":"继续","hint":"提示 (−150)","hintTitle":"提示（−150 分）","shuffle":"重新打乱","solve":"显示答案","pick":"选择形状","privacy":"隐私","rotL":"逆时针旋转","rotR":"顺时针旋转","flip":"翻转","nr":"{n}","pts":"分","best":"最佳：{pts}，用时 {t}","notSolved":"尚未完成","total":"总分：{t}","solvedOf":"已完成 {c} / {n} 个形状","won":"完成！形状 {n}","pointsW":{"other":"{n} 分"},"movesW":{"other":"{n} 步"},"hintsW":{"other":"{n} 次提示"},"statsTpl":"用时 {t} · {moves}{hints}","newBest":"新纪录！","first":"首次完成此形状。","bestStays":"你的最佳成绩仍为 {pts}。","next":"下一个未完成的形状（{n}）","view":"查看","solTitle":"形状 {n} 的答案","solNoPts":"显示答案后不计分。","retry":"再试一次","pauseText":"计时已暂停，形状已隐藏。","intro":"用四块拼板拼出全部 {n} 个形状。<br>从列表中选择一个形状开始。","helpTouch":"用手指拖动来移动 · 双击或 ⟲/⟳ 旋转 · ⇋ 翻转","helpMouse":"拖动来移动 · 双击、鼠标滚轮或 R 旋转 · F 翻转 · 空格键暂停","start":"从形状 1 开始","lang":"语言","updReady":"应用的新版本已准备就绪。","updRestart":"重新启动","coco":"另请了解：Concept Coach – Android 健身训练应用"},"ja":{"name":"日本語","form":"形","time":"時間","movesLbl":"手数","potential":"獲得可能","pause":"一時停止","resume":"再開","hint":"ヒント (−150)","hintTitle":"ヒント（−150点）","shuffle":"シャッフル","solve":"答えを見る","pick":"形を選ぶ","privacy":"プライバシー","rotL":"左に回転","rotR":"右に回転","flip":"裏返す","nr":"No.{n}","pts":"点","best":"ベスト：{pts}（{t}）","notSolved":"未クリア","total":"合計スコア：{t}","solvedOf":"{n} 個中 {c} 個クリア","won":"クリア！形 {n}","pointsW":{"other":"{n} 点"},"movesW":{"other":"{n} 手"},"hintsW":{"other":"ヒント {n} 回"},"statsTpl":"時間 {t} · {moves}{hints}","newBest":"自己ベスト更新！","first":"この形を初めてクリアしました。","bestStays":"ベストは {pts} のままです。","next":"次の未クリアの形（{n}）","view":"見る","solTitle":"形 {n} の答え","solNoPts":"答えを見た場合は得点になりません。","retry":"もう一度","pauseText":"時間は止まり、形は隠れています。","intro":"4つのピースで {n} 個の形をすべて作りましょう。<br>リストから形を選んで始めてください。","helpTouch":"指でドラッグして移動 · ダブルタップか ⟲/⟳ で回転 · ⇋ で裏返し","helpMouse":"ドラッグで移動 · ダブルクリック、マウスホイール、R で回転 · F で裏返し · スペースで一時停止","start":"形 1 から始める","lang":"言語","updReady":"アプリの新しいバージョンの準備ができました。","updRestart":"再起動","coco":"こちらもおすすめ：Concept Coach – Android向けトレーニングアプリ"},"el":{"name":"Ελληνικά","form":"Σχήμα","time":"Χρόνος","movesLbl":"Κινήσεις","potential":"Πιθανοί πόντοι","pause":"Παύση","resume":"Συνέχεια","hint":"Βοήθεια (−150)","hintTitle":"Βοήθεια (−150 πόντοι)","shuffle":"Ανακάτεμα","solve":"Εμφάνιση λύσης","pick":"Διάλεξε σχήμα","privacy":"Απόρρητο","rotL":"Περιστροφή αριστερά","rotR":"Περιστροφή δεξιά","flip":"Αναστροφή","nr":"Αρ. {n}","pts":"π.","best":"Ρεκόρ: {pts} σε {t}","notSolved":"Δεν έχει λυθεί ακόμα","total":"Συνολική βαθμολογία: {t}","solvedOf":"Λύθηκαν {c} από {n} σχήματα","won":"Τα κατάφερες! Σχήμα {n}","pointsW":{"one":"{n} πόντος","other":"{n} πόντοι"},"movesW":{"one":"{n} κίνηση","other":"{n} κινήσεις"},"hintsW":{"one":"{n} βοήθεια","other":"{n} βοήθειες"},"statsTpl":"Χρόνος {t} · {moves}{hints}","newBest":"Νέο ρεκόρ!","first":"Πρώτη φορά που λύνεις αυτό το σχήμα.","bestStays":"Το ρεκόρ σου παραμένει {pts}.","next":"Επόμενο άλυτο σχήμα ({n})","view":"Προβολή","solTitle":"Λύση του σχήματος {n}","solNoPts":"Η λύση που εμφανίζεται δεν δίνει πόντους.","retry":"Δοκίμασε ξανά","pauseText":"Ο χρόνος σταμάτησε και το σχήμα είναι κρυμμένο.","intro":"Φτιάξε καθένα από τα {n} σχήματα με τα τέσσερα κομμάτια.<br>Διάλεξε ένα σχήμα από τη λίστα για να ξεκινήσεις.","helpTouch":"Σύρε με το δάχτυλο για μετακίνηση · διπλό πάτημα ή ⟲/⟳ για περιστροφή · ⇋ για αναστροφή","helpMouse":"Σύρε για μετακίνηση · διπλό κλικ, ροδέλα ποντικιού ή R για περιστροφή · F για αναστροφή · διάστημα για παύση","start":"Ξεκίνα με το σχήμα 1","lang":"Γλώσσα","updReady":"Μια νέα έκδοση της εφαρμογής είναι έτοιμη.","updRestart":"Επανεκκίνηση","coco":"Δείτε επίσης: Concept Coach – εφαρμογή προπόνησης για Android"}};
+const LANG = (()=>{
+  const ok=l=>l&&I18N[l]?l:null;
+  const norm=l=>{ l=(l||'').toLowerCase().split(/[-_]/)[0]; return (l==='nb'||l==='nn')?'no':l; };
+  let saved=null; try{ saved=localStorage.getItem('fourfold-lang'); }catch(e){}
+  const q=new URLSearchParams(location.search).get('lang');
+  if(ok(q)){ try{ localStorage.setItem('fourfold-lang',q); }catch(e){} return q; }
+  if(ok(saved)) return saved;
+  if(!window.FourfoldApp) return 'en';   // Browser: ohne zuletzt verwendete Sprache Englisch; die App folgt der Gerätesprache
+  for(const l of (navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language])) if(ok(norm(l))) return norm(l);
+  return 'en';
+})();
+const D = I18N[LANG];
+const PR = new Intl.PluralRules(LANG==='no'?'nb':LANG);
+const F = (str,v)=>str.replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:m);
+const PL = (forms,n)=>F(forms[PR.select(n)]??forms.other,{n});
+const TX = Object.assign({}, D, {
+  moves: D.movesLbl,
+  nr: n=>F(D.nr,{n}),
+  best: (p,t)=>F(D.best,{pts:PL(D.pointsW,p),t}),
+  total: t=>F(D.total,{t}),
+  solvedOf: (c,n)=>F(D.solvedOf,{c,n}),
+  won: n=>F(D.won,{n}),
+  points: p=>PL(D.pointsW,p),
+  stats: (t,m,h)=>F(D.statsTpl,{t,moves:PL(D.movesW,m),hints:h?' · '+PL(D.hintsW,h):''}),
+  bestStays: p=>F(D.bestStays,{pts:PL(D.pointsW,p)}),
+  next: n=>F(D.next,{n}),
+  solTitle: n=>F(D.solTitle,{n}),
+  intro: n=>F(D.intro,{n}),
+  lockTitle: n=>F(D.lockTitle,{n}),
+});
+function applyLang(){
+  document.documentElement.lang=LANG;
+  document.documentElement.dir=D.dir||'ltr';
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=(e.dataset.pre||'')+TX[e.dataset.t]);
+  document.querySelectorAll('[data-title]').forEach(e=>e.title=TX[e.dataset.title]);
+  const sel=document.getElementById('langSel');
+  sel.innerHTML=Object.entries(I18N).map(([k,v])=>`<option value="${k}"${k===LANG?' selected':''}>${v.name}</option>`).join('');
+  sel.setAttribute('aria-label',D.lang);
+  sel.onchange=()=>{ try{ localStorage.setItem('fourfold-lang',sel.value); }catch(e){}
+    const u=new URL(location.href); u.searchParams.delete('lang'); location.replace(u.href); };
+}
+applyLang();
+const R2 = Math.SQRT2;
+const PIECES = {
+  tri:   [[0,0],[1,1],[0,1]],
+  penta: [[0,0],[R2,0],[1+R2,1],[2,1],[2,2]],
+  trap:  [[R2,0],[3,0],[3,1],[1+R2,1]],
+  long:  [[1,1],[2,2],[2,4],[1,4]],
+};
+const PIECE_ORDER = ['long','penta','trap','tri'];
+const COLORS = {long:'var(--p1)',penta:'var(--p2)',trap:'var(--p3)',tri:'var(--p4)'};
+
+// ---------- geometry ----------
+function centroid(pts){ let a=0,cx=0,cy=0;
+  for(let i=0;i<pts.length;i++){const [x1,y1]=pts[i],[x2,y2]=pts[(i+1)%pts.length];const c=x1*y2-x2*y1;a+=c;cx+=(x1+x2)*c;cy+=(y1+y2)*c;}
+  a/=2; return [cx/(6*a),cy/(6*a)]; }
+const BASE = {}; for(const k in PIECES){const c=centroid(PIECES[k]);BASE[k]=PIECES[k].map(([x,y])=>[x-c[0],y-c[1]]);}
+function worldPts(p){ const a=p.rot*Math.PI/4, c=Math.cos(a), s=Math.sin(a);
+  return BASE[p.kind].map(([x,y])=>{ if(p.flip) x=-x; return [x*c-y*s+p.x, x*s+y*c+p.y]; }); }
+function inPoly(x,y,pts){ let ins=false;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [xi,yi]=pts[i],[xj,yj]=pts[j];
+    if(((yi>y)!==(yj>y)) && (x<(xj-xi)*(y-yi)/(yj-yi)+xi)) ins=!ins;}
+  return ins; }
+function bbox(pts){let a=[1e9,1e9,-1e9,-1e9];for(const [x,y] of pts){a[0]=Math.min(a[0],x);a[1]=Math.min(a[1],y);a[2]=Math.max(a[2],x);a[3]=Math.max(a[3],y);}return a;}
+function pathD(pts){return 'M'+pts.map(p=>p[0].toFixed(4)+','+p[1].toFixed(4)).join('L')+'Z';}
+
+// ---------- state ----------
+let BW=14, BH=8.4, portrait=false;   // board size in units (swapped in portrait)
+const svg=document.getElementById('board');
+svg.setAttribute('viewBox',`0 0 ${BW} ${BH}`);
+let hintKinds=[];
+function slotList(){ return portrait ? [[2.1,1.9],[6.3,1.9],[2.1,12.1],[6.3,12.1]] : [[1.9,2.1],[1.9,6.3],[12.1,2.1],[12.1,6.3]]; }
+// switch board between landscape (17x10) and portrait (10x17) to fit the screen
+function layoutBoard(){
+  const st=document.getElementById('stage'), w=st.clientWidth, h=st.clientHeight;
+  if(!w||!h) return;
+  const np=h>w*1.1; if(np===portrait) return;
+  const oc=[BW/2,BH/2], oldSlots=slotList();
+  portrait=np; [BW,BH]=portrait?[8.4,14]:[14,8.4];
+  svg.setAttribute('viewBox',`0 0 ${BW} ${BH}`);
+  const nc=[BW/2,BH/2], newSlots=slotList(), dx=nc[0]-oc[0], dy=nc[1]-oc[1];
+  if(!cur) return;
+  target=target.map(([x,y])=>[x+dx,y+dy]); cur._off=[cur._off[0]+dx,cur._off[1]+dy];
+  document.getElementById('target').setAttribute('d',pathD(target));
+  for(const p of pieces){
+    const rx=p.x-oc[0], ry=p.y-oc[1];
+    if(Math.abs(rx)<4.5 && Math.abs(ry)<4.5){ p.x+=dx; p.y+=dy; continue; }  // on/near the target: keep
+    let bi=0,bd=1e9; oldSlots.forEach((s,i)=>{const d=Math.hypot(s[0]-p.x,s[1]-p.y); if(d<bd){bd=d;bi=i;}});
+    p.x=newSlots[bi][0]; p.y=newSlots[bi][1];
+  }
+  drawPieces(); drawHints();
+}
+function drawHints(){
+  const g=document.getElementById('hints'); if(!cur){g.innerHTML='';return;}
+  g.innerHTML=solPieces().filter(s=>hintKinds.includes(s.kind)).map(s=>`<path class="hint" d="${pathD(s.pts)}"/>`).join('');
+}
+window.addEventListener('resize',layoutBoard);
+let cur=null, target=[], pieces=[], sel=null, moves=0, hints=0, elapsed=0, running=false, paused=false, solved=false, shown=false;
+let lastTick=0;
+let best={}; try{best=JSON.parse(localStorage.getItem('tpuzzle-best')||'{}');}catch(e){best={};}
+function saveBest(){try{localStorage.setItem('tpuzzle-best',JSON.stringify(best));}catch(e){}}
+
+// ---------- shape list ----------
+const listEl=document.getElementById('shapes');
+let FREE_SHAPES=50;                       // shapes above this number are locked
+const isLocked=s=>s.n>FREE_SHAPES;
+let lockTimer=0;
+function showLock(s){
+  const e=document.getElementById('lockNote');
+  e.innerHTML=`<b>🔒 ${TX.lockTitle(s.n)}</b><br>${TX.lockText}`; e.classList.add('show');
+  clearTimeout(lockTimer); lockTimer=setTimeout(()=>e.classList.remove('show'),3500);
+}
+function thumb(outline){ const b=bbox(outline), pad=.3; return `<svg viewBox="${b[0]-pad} ${b[1]-pad} ${b[2]-b[0]+2*pad} ${b[3]-b[1]+2*pad}"><path d="${pathD(outline)}"/></svg>`; }
+function renderList(){
+  listEl.innerHTML='';
+  for(const s of SHAPES.filter(s=>!isLocked(s))){          // only unlocked shapes are listed
+    const d=document.createElement('div'); const b=best[s.n];
+    const lk=isLocked(s); d.className='shape'+(lk?' locked':b?' solved':'')+(cur&&cur.n===s.n?' active':'');
+    d.innerHTML=`<span class="num">${s.n}</span>${thumb(s.outline)}<span class="sc">${lk?'🔒':b?b.score+' '+TX.pts:'–'}</span>`;
+    d.title=lk?TX.lockTitle(s.n):b?TX.best(b.score,fmt(b.time)):TX.notSolved;
+    d.onclick=()=>startShape(s);
+    listEl.appendChild(d);
+  }
+  const open=SHAPES.filter(s=>!isLocked(s)&&best[s.n]), tot=open.reduce((a,s)=>a+best[s.n].score,0), cnt=open.length;
+  document.getElementById('total').innerHTML=`<b>${TX.total(tot)}</b><br><span style="color:var(--muted)">${TX.solvedOf(cnt,Math.min(FREE_SHAPES,SHAPES.length))}</span>`;
+}
+
+// ---------- start / layout ----------
+function startShape(s){
+  if(isLocked(s)){ showLock(s); return; }
+  cur=s; solved=false; shown=false; moves=0; hints=0; elapsed=0; paused=false; running=true; lastTick=performance.now();
+  pickerResume=false; document.body.classList.remove('picker'); svg.style.visibility='visible';
+  // place target in center region
+  const b=bbox(s.outline), tw=b[2]-b[0], th=b[3]-b[1];
+  const ox=BW/2-(b[0]+tw/2), oy=BH/2-(b[1]+th/2);
+  target=s.outline.map(([x,y])=>[x+ox,y+oy]);
+  s._off=[ox,oy];
+  document.getElementById('target').setAttribute('d',pathD(target));
+  scatter();
+  hintKinds=[]; drawHints();
+  document.getElementById('curShape').textContent=TX.nr(s.n);
+  hideOverlay(); updateHud(); renderList();
+}
+function scatter(){
+  const slots=slotList();
+  slots.sort(()=>Math.random()-.5);
+  pieces=PIECE_ORDER.map((k,i)=>({kind:k,x:slots[i][0],y:slots[i][1],rot:Math.floor(Math.random()*8),flip:Math.random()<.5}));
+  sel=null; drawPieces();
+}
+function drawPieces(){
+  const g=document.getElementById('pieces'); g.innerHTML='';
+  for(const p of pieces){
+    const el=document.createElementNS('http://www.w3.org/2000/svg','path');
+    el.setAttribute('d',pathD(worldPts(p))); el.setAttribute('class','piece'+(p===sel?' sel':''));
+    el.style.fill=COLORS[p.kind]; el._p=p;
+    g.appendChild(el);
+  }
+}
+
+// ---------- interaction ----------
+function svgPt(e){const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse());}
+let drag=null, lastDown={p:null,t:0};
+svg.addEventListener('pointerdown',e=>{
+  if(!cur||paused||solved||shown) return;
+  const el=e.target; if(!el._p){sel=null;drawPieces();return;}
+  const p=el._p; sel=p; pieces.splice(pieces.indexOf(p),1); pieces.push(p);
+  const now=performance.now();
+  if(lastDown.p===p && now-lastDown.t<350){ lastDown={p:null,t:0}; rotate(1); return; }  // double click/tap = rotate
+  lastDown={p,t:now};
+  const q=svgPt(e); drag={p,dx:p.x-q.x,dy:p.y-q.y,moved:false};
+  svg.setPointerCapture(e.pointerId); drawPieces();
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag) return; const q=svgPt(e);
+  drag.p.x=Math.max(0,Math.min(BW,q.x+drag.dx)); drag.p.y=Math.max(0,Math.min(BH,q.y+drag.dy)); drag.moved=true; drawPieces();
+});
+svg.addEventListener('pointerup',e=>{
+  if(!drag) return; const p=drag.p, m=drag.moved; drag=null;
+  if(m){ snapAll(p); moves++; afterMove(); }
+});
+svg.addEventListener('wheel',e=>{ if(e.target._p&&!paused&&!solved&&!shown){ e.preventDefault(); sel=e.target._p; rotate(e.deltaY>0?1:-1);} },{passive:false});
+document.addEventListener('keydown',e=>{
+  if(pickerOpen()){ if(e.key==='Escape') closePicker(); return; }
+  if(e.key==='r'||e.key==='R') rotate(e.shiftKey?-1:1);
+  else if(e.key==='e'||e.key==='E') rotate(-1);
+  else if(e.key==='f'||e.key==='F') flip();
+  else if(e.key===' '||e.key==='p'||e.key==='P'){ e.preventDefault(); togglePause(); }
+});
+document.getElementById('rotL').onclick=()=>rotate(-1);
+document.getElementById('rotR').onclick=()=>rotate(1);
+document.getElementById('flip').onclick=()=>flip();
+function rotate(d){ if(!sel||paused||solved||shown) return; sel.rot=(sel.rot+d+8)%8; snapAll(sel); moves++; afterMove(); }
+function flip(){ if(!sel||paused||solved||shown) return; sel.flip=!sel.flip; snapAll(sel); moves++; afterMove(); }
+
+// snap a piece: vertex-to-vertex first, then vertex-to-edge
+function snap(p){
+  const pts=worldPts(p);
+  const others=[target, ...pieces.filter(o=>o!==p).map(worldPts)];
+  const allV=others.flat();
+  const onEdge=(x,y)=>others.some(poly=>poly.some((a,i)=>{const b=poly[(i+1)%poly.length];
+    const L=(b[0]-a[0])**2+(b[1]-a[1])**2, t=((x-a[0])*(b[0]-a[0])+(y-a[1])*(b[1]-a[1]))/L;
+    return t>0&&t<1&&Math.hypot(a[0]+t*(b[0]-a[0])-x,a[1]+t*(b[1]-a[1])-y)<1e-3;}));
+  // candidate moves: any piece corner onto any nearby corner; pick the one where
+  // the most corners fit at the same time (ties: shortest move)
+  const R=0.22;   // catch radius in board units
+  const cands=[[0,0,0]];   // staying put is always an option
+  for(const [x,y] of pts){
+    for(const [u,v] of allV){ const d=Math.hypot(u-x,v-y); if(d<R) cands.push([u-x,v-y,d]); }
+    for(const poly of others) for(let i=0;i<poly.length;i++){           // corner onto an edge
+      const [ax,ay]=poly[i],[bx,by]=poly[(i+1)%poly.length]; const L=(bx-ax)**2+(by-ay)**2;
+      const t=((x-ax)*(bx-ax)+(y-ay)*(by-ay))/L; if(t<=0||t>=1) continue;
+      const px=ax+t*(bx-ax), py=ay+t*(by-ay), d=Math.hypot(px-x,py-y);
+      if(d<R) cands.push([px-x,py-y,d]);
+    }
+  }
+  // pick the move where the most corners touch other corners/edges at once (ties: shortest move)
+  let best=null, mv=null;
+  for(const [dx,dy,d] of cands){ let fit=0;
+    for(const [px,py] of pts){ const qx=px+dx, qy=py+dy;
+      if(allV.some(([a,b])=>Math.hypot(a-qx,b-qy)<1e-3)) fit+=1; else if(onEdge(qx,qy)) fit+=0.5; }
+    const sc=fit-2*d; if(best===null||sc>best){best=sc;mv=[dx,dy];}
+  }
+  if(mv){p.x+=mv[0];p.y+=mv[1];}
+}
+// snap a piece, then let pieces already lying on the board settle against it
+function snapAll(p){
+  snap(p);
+  const b=bbox(target);
+  for(let round=0;round<2;round++) for(const q of pieces){
+    if(q===p) continue; const c=bbox(worldPts(q));
+    if(c[2]<b[0]-0.5||c[0]>b[2]+0.5||c[3]<b[1]-0.5||c[1]>b[3]+0.5) continue;  // still in the tray
+    snap(q);
+  }
+}
+function afterMove(){ drawPieces(); updateHud(); checkWin(); }
+
+// ---------- win check (sampling) ----------
+function checkWin(){
+  const polys=pieces.map(worldPts), b=bbox(target), st=0.05;
+  let inT=0, cov=0, bad=0;
+  // grid offset chosen so that sample points never fall exactly on piece edges
+  for(let x=b[0]-1+st*0.3719;x<b[2]+1;x+=st) for(let y=b[1]-1+st*0.6143;y<b[3]+1;y+=st){
+    const t=inPoly(x,y,target); let c=0; for(const q of polys) if(inPoly(x,y,q)) c++;
+    if(t){inT++; if(c===1) cov++; else if(c>1) bad++;} else if(c>0) bad++;
+  }
+  // pieces entirely outside the window above are also "bad"
+  const allNear=polys.every(q=>{const a=bbox(q);return a[0]>=b[0]-1&&a[2]<=b[2]+1&&a[1]>=b[1]-1&&a[3]<=b[3]+1;});
+  if(allNear && cov/inT>0.985 && bad/inT<0.015) win();
+}
+const GRACE_SECONDS=180;                 // the first 3 minutes cost no points
+function scoreNow(){ return Math.max(50, Math.round(1000 - Math.floor(Math.max(0,elapsed-GRACE_SECONDS)/3) -5*Math.max(0,moves-10) - 150*hints)); }
+function win(){
+  solved=true; running=false; const sc=scoreNow(), t=Math.round(elapsed);
+  const prev=best[cur.n], rec=!prev||sc>prev.score;
+  if(rec){best[cur.n]={score:sc,time:t};saveBest();}
+  sel=null; drawPieces(); renderList(); updateHud();
+  const next=SHAPES.find(s=>!isLocked(s)&&!best[s.n]);
+  showOverlay(`<h2>${TX.won(cur.n)}</h2><div class="big">${TX.points(sc)}</div>
+    <p>${TX.stats(fmt(t),moves,hints)}</p>
+    <p>${rec?(prev?TX.newBest:TX.first):TX.bestStays(prev.score)}</p>
+    <div style="display:flex;gap:8px">${next?`<button class="primary" onclick="startShape(SHAPES.find(s=>s.n===${next.n}))">${TX.next(next.n)}</button>`:''}
+    <button onclick="openPicker()">${TX.pick}</button><button onclick="hideOverlay()">${TX.view}</button></div>`, true);
+}
+
+// ---------- hints / solution ----------
+function solPieces(){ const [ox,oy]=cur._off; return cur.solution.map(s=>({kind:s[0],pts:s[1].map(([x,y])=>[x+ox,y+oy])})); }
+function placedOk(sp){ // is a piece of same kind lying (almost) on this solution spot?
+  const p=pieces.find(q=>q.kind===sp.kind); const w=worldPts(p);
+  return sp.pts.every(([x,y])=>w.some(([u,v])=>Math.hypot(u-x,v-y)<0.08));
+}
+document.getElementById('hintBtn').onclick=()=>{
+  if(!cur||paused||solved||shown) return;
+  const sp=solPieces().find(s=>!placedOk(s)); if(!sp) return;
+  hints++; hintKinds.push(sp.kind); drawHints(); updateHud();
+};
+document.getElementById('solveBtn').onclick=()=>{
+  if(!cur||solved) return; shown=true; running=false;
+  for(const sp of solPieces()){ const p=pieces.find(q=>q.kind===sp.kind);
+    // find rot/flip matching the solution polygon
+    outer: for(const f of [false,true]) for(let r=0;r<8;r++){
+      p.rot=r;p.flip=f;p.x=0;p.y=0; const w=worldPts(p);
+      for(const [sx,sy] of sp.pts){ const dx=sx-w[0][0], dy=sy-w[0][1];
+        if(w.every(([x,y])=>sp.pts.some(([u,v])=>Math.hypot(x+dx-u,y+dy-v)<1e-4))){p.x=dx;p.y=dy;break outer;} }
+    }
+  }
+  sel=null; drawPieces(); updateHud();
+  showOverlay(`<h2>${TX.solTitle(cur.n)}</h2><p>${TX.solNoPts}</p>
+    <div style="display:flex;gap:8px"><button class="primary" onclick="startShape(cur)">${TX.retry}</button><button onclick="openPicker()">${TX.pick}</button><button onclick="hideOverlay()">${TX.view}</button></div>`,true);
+};
+document.getElementById('resetBtn').onclick=()=>{ if(cur) startShape(cur); };
+
+// ---------- timer / pause ----------
+function fmt(s){s=Math.floor(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+function togglePause(){
+  if(!cur||solved||shown) return;
+  paused=!paused;
+  if(paused){ running=false; document.getElementById('board').style.visibility='hidden';
+    showOverlay(`<h2>${TX.pause}</h2><p>${TX.pauseText}</p><button class="primary" onclick="togglePause()">▶ ${TX.resume}</button>`); }
+  else { running=true; lastTick=performance.now(); document.getElementById('board').style.visibility='visible'; hideOverlay(); }
+  updateHud();
+}
+document.getElementById('pauseBtn').onclick=togglePause;
+// ---------- shape picker (full-screen, opened on demand; the clock stops while it is open) ----------
+let pickerResume=false;
+function pickerOpen(){ return document.body.classList.contains('picker'); }
+function openPicker(){
+  if(pickerOpen()) return;
+  pickerResume=running&&!paused; if(pickerResume) running=false;
+  renderList(); document.body.classList.add('picker');
+  const a=listEl.querySelector('.active'); if(a) a.scrollIntoView({block:'center'});
+}
+function closePicker(){
+  if(!pickerOpen()) return;
+  document.body.classList.remove('picker');
+  if(pickerResume&&!paused&&!solved&&!shown){ running=true; lastTick=performance.now(); }
+  pickerResume=false;
+}
+document.getElementById('shapesBtn').onclick=openPicker;
+document.getElementById('pickClose').onclick=closePicker;
+function updateHud(){
+  document.getElementById('timer').textContent=fmt(elapsed);
+  document.getElementById('moves').textContent=moves;
+  document.getElementById('potential').textContent=cur&&!solved&&!shown?scoreNow():'–';
+  const pb=document.getElementById('pauseBtn'); pb.innerHTML=paused?`▶<span class="lbl"> ${TX.resume}</span>`:`⏸<span class="lbl"> ${TX.pause}</span>`; pb.disabled=!cur||solved||shown;
+  for(const id of ['hintBtn','resetBtn','solveBtn']) document.getElementById(id).disabled=!cur||paused;
+  document.getElementById('hintBtn').disabled=!cur||paused||solved||shown;
+}
+function tick(now){
+  if(running&&!paused){ elapsed+=(now-lastTick)/1000; }
+  lastTick=now; if(cur) updateHud(); requestAnimationFrame(tick);
+}
+// called by the Android app when it goes to the background
+function appPause(){ if(cur&&!paused&&!solved&&!shown) togglePause(); }
+svg.addEventListener('contextmenu',e=>e.preventDefault());
+// stop the clock while the tab is hidden
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&running&&!paused) togglePause(); });
+
+const ov=document.getElementById('overlay');
+function showOverlay(html){ ov.innerHTML=html; ov.classList.add('show'); }
+function hideOverlay(){ ov.classList.remove('show'); }
+
+const TOUCH=matchMedia('(pointer:coarse)').matches;
+layoutBoard(); renderList(); updateHud();
+showOverlay(`<h2>Fourfold</h2><p>${TX.intro(Math.min(FREE_SHAPES,SHAPES.length))}</p>
+  <p style="font-size:13px">${TOUCH?TX.helpTouch:TX.helpMouse}</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="primary" onclick="startShape(SHAPES[0])">${TX.start}</button><button onclick="openPicker()">${TX.pick}</button></div>
+  <a class="coco" href="https://play.google.com/store/apps/details?id=com.coco.conceptcoach" target="_blank" rel="noopener">${TX.coco}</a>`);
+// ---------- Update from Google Play (called by the Android app once an update is downloaded) ----------
+function appUpdateReady(){
+  let e=document.getElementById('updNote');
+  if(!e){ e=document.createElement('div'); e.id='updNote'; e.setAttribute('role','status'); document.body.appendChild(e); }
+  e.innerHTML=`<span>${TX.updReady}</span><button class="primary" id="updRestart">${TX.updRestart}</button><button class="x" aria-label="×">✕</button>`;
+  e.querySelector('#updRestart').onclick=()=>{ try{ window.FourfoldApp&&FourfoldApp.restartForUpdate(); }catch(err){} };
+  e.querySelector('.x').onclick=()=>e.classList.remove('show');
+  e.classList.add('show');
+}
+// ---------- Splash ----------
+(function(){
+  const sp=document.getElementById('splash'); if(!sp) return;
+  const q=new URLSearchParams(location.search).get('splash');
+  if(q==='off'){ sp.remove(); return; }
+  const cols={long:'var(--p1)',penta:'var(--p2)',trap:'var(--p3)',tri:'var(--p4)'};
+  const from={long:['0px','3.2px','-35deg'],penta:['-3px','-1.6px','40deg'],trap:['3.2px','-1.4px','-50deg'],tri:['-2.6px','1.8px','70deg']};
+  const g=sp.querySelector('g');
+  g.innerHTML=SHAPES[0].solution.map(([k,pts])=>`<path class="sp" style="--tx:${from[k][0]};--ty:${from[k][1]};--r:${from[k][2]};fill:${cols[k]}" d="${pathD(pts)}"/>`).join('');
+  let done=false;
+  const finish=()=>{ if(done) return; done=true; sp.classList.add('out'); setTimeout(()=>sp.remove(),500); };
+  requestAnimationFrame(()=>requestAnimationFrame(()=>sp.classList.add('go')));
+  sp.addEventListener('pointerdown',finish);
+  if(q!=='hold') setTimeout(finish,1700);
+})();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
